@@ -1,0 +1,349 @@
+"""
+台股每日篩選 v2：MACD 柱狀體由綠翻紅 + 動能 + 大盤 / 趨勢 / 籌碼 / 週線確認，
+結果推送到 Telegram。使用「最近一個交易日」的收盤資料。
+
+資料來源：
+  - 股票清單：證交所 / 櫃買中心 OpenAPI（官方）
+  - 歷史日線、加權指數：Yahoo Finance（yfinance，非官方）
+  - 三大法人：FinMind（只查通過其他條件的少數幾檔）
+
+環境變數（本機測試可寫在同目錄的 .env，見 .env.example）：
+  TG_TOKEN       Telegram bot token（跟 @BotFather 申請）
+  TG_CHAT_ID     你的 chat id
+  FINMIND_TOKEN  （選填，建議）FinMind 免費註冊後的 token
+
+用法：
+  python screener.py            # 照常掃描並推播 Telegram
+  python screener.py --dry-run  # 照常掃描，訊息只印在終端機，不送 Telegram
+"""
+import argparse
+import os
+import time
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import pandas as pd
+import requests
+
+# ---------- 可調參數（每個條件都能單獨開關）----------
+INCLUDE_OTC = True         # 是否包含上櫃
+MIN_AVG_VOL_LOTS = 1000    # 20 日均量門檻（張）
+VOL_RATIO = 1.5            # 今日量 / 前 5 日均量
+REQUIRE_MA_RISING = False  # True = 還要求 20MA 上揚（很嚴格）
+MA_SLOPE_DAYS = 5
+
+USE_MARKET_FILTER = True   # 1. 加權指數收盤 > 20MA 才出名單
+USE_ZERO_LINE = True       # 2. DIF > 0（零軸之上翻紅）
+USE_MA60 = True            # 3. 收盤 > 60MA
+MAX_BIAS = 10.0            # 4. 與 20MA 乖離上限（%），None = 不限制
+USE_CHIPS = True           # 5. 外資或投信近 N 日合計買超
+CHIP_DAYS = 3
+USE_WEEKLY = True          # 6. 週線 MACD 柱狀體 > 0
+
+MAX_RESULTS = 30           # 訊息最多列幾檔
+MAX_CHIP_QUERIES = 60      # 最多查幾檔籌碼（保護 FinMind 額度）
+BATCH = 200                # 每批下載幾檔
+# ------------------------------------------------------
+
+TWSE_URL = "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL"
+TPEX_URL = "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes"
+FINMIND_URL = "https://api.finmindtrade.com/api/v4/data"
+
+STAGES = ["流動性", "MACD翻紅", "零軸之上", "站上20MA", "站上60MA",
+          "乖離不過大", "放量", "週線MACD為正"]
+
+
+def load_env(path: str = ".env") -> None:
+    """把同目錄 .env 的 KEY=VALUE 讀進環境變數（已存在的環境變數優先，不覆蓋）。
+
+    只用標準庫，所以不必為了本機測試多裝 python-dotenv；
+    GitHub Actions 上沒有 .env，會直接跳過並沿用 secrets 注入的環境變數。
+    """
+    f = Path(__file__).with_name(path) if not os.path.isabs(path) else Path(path)
+    if not f.exists():
+        return
+    for raw in f.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, val = line.partition("=")
+        key, val = key.strip(), val.strip().strip('"').strip("'")
+        if key and val and key not in os.environ:
+            os.environ[key] = val
+
+
+def is_common_stock(code: str) -> bool:
+    """只留 4 碼普通股，排除 ETF(00 開頭)、權證、特別股等。"""
+    return len(code) == 4 and code.isdigit() and code[0] != "0"
+
+
+def get_tickers() -> dict[str, str]:
+    """回傳 {Yahoo 代號: 股票名稱}"""
+    tickers = {}
+    r = requests.get(TWSE_URL, timeout=30)
+    r.raise_for_status()
+    for d in r.json():
+        if is_common_stock(d["Code"]):
+            tickers[d["Code"] + ".TW"] = d["Name"]
+
+    if INCLUDE_OTC:
+        try:
+            r = requests.get(TPEX_URL, timeout=30)
+            r.raise_for_status()
+            for d in r.json():
+                code = d["SecuritiesCompanyCode"]
+                if is_common_stock(code):
+                    tickers[code + ".TWO"] = d["CompanyName"]
+        except Exception as e:  # 上櫃清單抓不到就只跑上市
+            print(f"[警告] 上櫃清單抓取失敗：{e}")
+    return tickers
+
+
+def macd_hist(close: pd.Series):
+    """回傳 (DIF, 柱狀體)，參數 12/26/9。"""
+    dif = close.ewm(span=12, adjust=False).mean() - close.ewm(span=26, adjust=False).mean()
+    return dif, dif - dif.ewm(span=9, adjust=False).mean()
+
+
+def check(df: pd.DataFrame):
+    """
+    單一股票檢查。df 需有 Close、Volume（日線，舊到新）。
+    回傳 (結果 dict 或 None, 通過了前幾個 STAGES)。
+    """
+    df = df.dropna(subset=["Close", "Volume"])
+    if len(df) < 130:      # 歷史太短，週線算不準
+        return None, 0
+    close, vol = df["Close"], df["Volume"]
+
+    dif, hist = macd_hist(close)
+    ma20 = close.rolling(20).mean()
+    ma60 = close.rolling(60).mean()
+    bias = (close.iloc[-1] / ma20.iloc[-1] - 1) * 100
+    prev5 = vol.iloc[-6:-1].mean()
+    ratio = vol.iloc[-1] / prev5 if prev5 > 0 else 0.0
+    _, whist = macd_hist(close.resample("W-FRI").last().dropna())
+
+    above20 = close.iloc[-1] > ma20.iloc[-1]
+    if REQUIRE_MA_RISING:
+        above20 = above20 and ma20.iloc[-1] > ma20.iloc[-1 - MA_SLOPE_DAYS]
+
+    conds = [
+        vol.iloc[-20:].mean() / 1000 >= MIN_AVG_VOL_LOTS,   # Yahoo 的量是「股」
+        hist.iloc[-2] < 0 < hist.iloc[-1],
+        (not USE_ZERO_LINE) or dif.iloc[-1] > 0,
+        above20,
+        (not USE_MA60) or close.iloc[-1] > ma60.iloc[-1],
+        MAX_BIAS is None or bias <= MAX_BIAS,
+        ratio >= VOL_RATIO,
+        (not USE_WEEKLY) or whist.iloc[-1] > 0,
+    ]
+    passed = 0
+    for ok in conds:
+        if not ok:
+            return None, passed
+        passed += 1
+
+    return {
+        "close": float(close.iloc[-1]),
+        "chg": float(close.iloc[-1] / close.iloc[-2] - 1) * 100,
+        "ratio": float(ratio),
+        "bias": float(bias),
+    }, passed
+
+
+def market_status():
+    """加權指數是否在 20MA 之上。回傳 (是否通過, 說明文字)；抓不到資料時放行並註明。"""
+    try:
+        import yfinance as yf
+        close = yf.Ticker("^TWII").history(period="6mo")["Close"].dropna()
+        ma20 = close.rolling(20).mean().iloc[-1]
+        last = close.iloc[-1]
+        ok = bool(last > ma20)
+        return ok, f"加權 {last:,.0f} {'>' if ok else '<'} 20MA {ma20:,.0f} {'✅' if ok else '❌'}"
+    except Exception as e:
+        print(f"[警告] 加權指數抓取失敗：{e}")
+        return True, "加權指數資料抓不到，大盤濾網本次未套用 ⚠️"
+
+
+def scan(tickers: dict[str, str]):
+    """回傳 (符合清單, 資料日, 漏斗統計)。"""
+    import yfinance as yf
+
+    symbols = list(tickers)
+    frames = {}
+    n_batches = (len(symbols) + BATCH - 1) // BATCH
+    for i in range(0, len(symbols), BATCH):
+        batch = symbols[i:i + BATCH]
+        data = yf.download(batch, period="2y", interval="1d", group_by="ticker",
+                           auto_adjust=True, threads=True, progress=False)
+        got = 0
+        for s in batch:
+            try:
+                df = data[s].dropna(subset=["Close"])
+            except KeyError:
+                continue
+            if not df.empty:
+                frames[s] = df
+                got += 1
+        # 印進度：整趟要好幾分鐘，沒有輸出會看不出是在跑還是卡住
+        print(f"  批次 {i // BATCH + 1}/{n_batches}：取得 {got}/{len(batch)} 檔", flush=True)
+        time.sleep(2)  # 對 Yahoo 客氣一點，避免被擋
+
+    if not frames:
+        return [], None, []
+    data_date = max(df.index[-1].date() for df in frames.values())
+
+    stale = sum(1 for df in frames.values() if df.index[-1].date() != data_date)
+    print(f"取得日線 {len(frames)}/{len(symbols)} 檔，資料日 {data_date}；"
+          f"{stale} 檔最後交易日較舊（停牌或未更新）跳過，實際分析 {len(frames) - stale} 檔",
+          flush=True)
+
+    hits, funnel = [], [0] * len(STAGES)
+    for s, df in frames.items():
+        if df.index[-1].date() != data_date:   # 停牌或資料沒更新，跳過
+            continue
+        res, passed = check(df)
+        for i in range(passed):
+            funnel[i] += 1
+        if res:
+            hits.append({"symbol": s, "name": tickers[s], **res})
+    return sorted(hits, key=lambda x: x["ratio"], reverse=True), data_date, funnel
+
+
+def add_chips(hits: list[dict], data_date) -> str:
+    """
+    幫每檔加上外資 / 投信近 CHIP_DAYS 日合計買賣超（張）。
+    查不到的保留在名單並標記，不會默默刪掉。回傳狀態說明。
+    """
+    token = os.environ.get("FINMIND_TOKEN", "")
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    start = (data_date - timedelta(days=15)).isoformat()
+    note, broken = "", False
+
+    for h in hits[:MAX_CHIP_QUERIES]:
+        if broken:
+            break
+        try:
+            r = requests.get(FINMIND_URL, headers=headers, timeout=30, params={
+                "dataset": "TaiwanStockInstitutionalInvestorsBuySell",
+                "data_id": h["symbol"].split(".")[0],
+                "start_date": start,
+            })
+            if r.status_code != 200:
+                # FinMind 會封鎖連續送錯誤請求的 IP，出錯就立刻停手
+                broken, note = True, f"FinMind 回應 {r.status_code}，部分籌碼未查"
+                break
+            df = pd.DataFrame(r.json().get("data", []))
+            if df.empty:
+                continue
+            df = df[df["date"] <= data_date.isoformat()]
+            days = sorted(df["date"].unique())[-CHIP_DAYS:]
+            df = df[df["date"].isin(days)]
+            net = (df["buy"] - df["sell"]).groupby(df["name"]).sum() / 1000
+            h["foreign"] = float(net.get("Foreign_Investor", 0))
+            h["trust"] = float(net.get("Investment_Trust", 0))
+            h["chip_date"] = days[-1] if days else None
+            if days and days[-1] != data_date.isoformat():
+                note = "籌碼資料尚未更新到資料日，用的是較早的日期"
+        except Exception as e:
+            broken, note = True, f"籌碼查詢失敗（{type(e).__name__}），部分未查"
+        time.sleep(0.5)
+    return note
+
+
+def chip_ok(h: dict) -> bool:
+    """有查到籌碼 → 外資或投信買超才留；沒查到 → 保留但訊息會標「籌碼未知」。"""
+    if "foreign" not in h:
+        return True
+    return h["foreign"] > 0 or h["trust"] > 0
+
+
+def send_telegram(text: str) -> None:
+    token, chat_id = os.environ["TG_TOKEN"], os.environ["TG_CHAT_ID"]
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    chunk = ""   # Telegram 單則上限 4096 字，依行切段
+    for line in text.split("\n"):
+        if len(chunk) + len(line) + 1 > 3800:
+            requests.post(url, json={"chat_id": chat_id, "text": chunk}, timeout=30).raise_for_status()
+            chunk = ""
+        chunk += line + "\n"
+    if chunk.strip():
+        requests.post(url, json={"chat_id": chat_id, "text": chunk}, timeout=30).raise_for_status()
+
+
+def notify(text: str, dry_run: bool) -> None:
+    """訊息唯一出口：先印出來，非 dry-run 才送 Telegram。"""
+    print(text)
+    if dry_run:
+        print("\n[--dry-run] 以上訊息未送出 Telegram。")
+        return
+    send_telegram(text)
+
+
+def build_message(hits, data_date, total, funnel, market_note, chip_note="", chip_pass=None) -> str:
+    lines = [f"📈 MACD 翻紅篩選（資料日 {data_date} 收盤）", f"大盤：{market_note}", ""]
+
+    steps = [f"掃描 {total}"] + [f"{n} {c}" for n, c in zip(STAGES, funnel)]
+    if chip_pass is not None:
+        steps.append(f"法人買超 {chip_pass}")
+    lines += ["【逐關剩餘檔數】", " → ".join(steps), ""]
+
+    if not hits:
+        lines.append("沒有符合全部條件的股票。")
+    for h in hits[:MAX_RESULTS]:
+        code = h["symbol"].split(".")[0]
+        lines.append(f"{code} {h['name']}  {h['close']:.2f} ({h['chg']:+.1f}%)")
+        detail = f"   量比 {h['ratio']:.1f}｜乖離 {h['bias']:+.1f}%"
+        if "foreign" in h:
+            detail += f"｜外資 {h['foreign']:+,.0f}｜投信 {h['trust']:+,.0f}"
+        elif USE_CHIPS:
+            detail += "｜籌碼未知"
+        lines.append(detail)
+    if len(hits) > MAX_RESULTS:
+        lines.append(f"…其餘 {len(hits) - MAX_RESULTS} 檔省略")
+    if chip_note:
+        lines += ["", f"⚠️ {chip_note}"]
+    lines += ["", "※ 規則篩選結果，非買賣建議"]
+    return "\n".join(lines)
+
+
+def main(dry_run: bool = False):
+    load_env()
+    if not dry_run:
+        missing = [k for k in ("TG_TOKEN", "TG_CHAT_ID") if not os.environ.get(k)]
+        if missing:
+            raise SystemExit(f"缺少環境變數 {', '.join(missing)}；"
+                             f"本機測試請改用 python screener.py --dry-run")
+
+    today = datetime.now(ZoneInfo("Asia/Taipei")).date()
+
+    market_ok, market_note = market_status() if USE_MARKET_FILTER else (True, "濾網未啟用")
+    if not market_ok:
+        notify(f"📉 大盤濾網未過，今天不出名單\n{market_note}", dry_run)
+        return
+
+    tickers = get_tickers()
+    print(f"共 {len(tickers)} 檔，開始掃描…")
+    hits, data_date, funnel = scan(tickers)
+    if data_date is None:
+        notify("⚠️ 今天抓不到任何股價資料，請檢查 Yahoo 是否擋連線。", dry_run)
+        return
+    if data_date != today:
+        print(f"[提醒] 最新資料日是 {data_date}，不是今天（休市或資料未更新）。")
+
+    chip_note, chip_pass = "", None
+    if USE_CHIPS and hits:
+        chip_note = add_chips(hits, data_date)
+        hits = [h for h in hits if chip_ok(h)]
+        chip_pass = len(hits)
+
+    msg = build_message(hits, data_date, len(tickers), funnel, market_note, chip_note, chip_pass)
+    notify(msg, dry_run)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description="台股每日 MACD 翻紅篩選")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="照常掃描，訊息只印在終端機，不送 Telegram")
+    main(dry_run=ap.parse_args().dry_run)

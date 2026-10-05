@@ -1,0 +1,16 @@
+# 機密設定
+.env
+.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 工具 / 系統
+.pytest_cache/
+*:Zone.Identifier
+.DS_Store
+*.save

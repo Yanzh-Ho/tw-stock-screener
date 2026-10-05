@@ -1,0 +1,26 @@
+name: daily-screener
+on:
+  schedule:
+    - cron: "30 13 * * 1-5"   # UTC 13:30 = 台北 21:30，週一到週五
+  workflow_dispatch:           # 可手動觸發測試
+    inputs:
+      dry_run:
+        description: "只在 log 印出訊息，不送 Telegram"
+        type: boolean
+        default: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30        # 全市場掃描約 3-6 分鐘，卡住就讓它失敗而不是跑滿 6 小時
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python screener.py ${{ inputs.dry_run && '--dry-run' || '' }}
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
