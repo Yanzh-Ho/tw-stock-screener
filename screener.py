@@ -88,15 +88,24 @@ def get_tickers() -> dict[str, str]:
             tickers[d["Code"] + ".TW"] = d["Name"]
 
     if INCLUDE_OTC:
-        try:
-            r = requests.get(TPEX_URL, timeout=30)
-            r.raise_for_status()
-            for d in r.json():
+        data = None
+        for attempt in (1, 2):   # TPEX 偶爾會在大型回應傳輸中斷，重試 1 次就好，不迴圈
+            try:
+                r = requests.get(TPEX_URL, timeout=30)
+                r.raise_for_status()
+                data = r.json()
+                break
+            except Exception as e:
+                print(f"[警告] 上櫃清單抓取失敗（第 {attempt} 次）：{e}")
+                if attempt == 1:
+                    time.sleep(3)
+        if data is not None:
+            for d in data:
                 code = d["SecuritiesCompanyCode"]
                 if is_common_stock(code):
                     tickers[code + ".TWO"] = d["CompanyName"]
-        except Exception as e:  # 上櫃清單抓不到就只跑上市
-            print(f"[警告] 上櫃清單抓取失敗：{e}")
+        else:
+            print("[警告] 上櫃清單重試後仍失敗，本次只跑上市")
     return tickers
 
 
