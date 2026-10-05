@@ -41,6 +41,11 @@ USE_CHIPS = True           # 5. 外資或投信近 N 日合計買超
 CHIP_DAYS = 3
 USE_WEEKLY = True          # 6. 週線 MACD 柱狀體 > 0
 
+# WEEKLY_MODE / CHIPS_MODE："filter"＝刷掉不符合的股票（原本行為）
+#                           "tag"＝不刷掉，只在訊息裡標示 ✅/❌ 與數字
+WEEKLY_MODE = "tag"
+CHIPS_MODE = "tag"
+
 MAX_RESULTS = 30           # 訊息最多列幾檔
 MAX_CHIP_QUERIES = 60      # 最多查幾檔籌碼（保護 FinMind 額度）
 BATCH = 200                # 每批下載幾檔
@@ -50,8 +55,9 @@ TWSE_URL = "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL"
 TPEX_URL = "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes"
 FINMIND_URL = "https://api.finmindtrade.com/api/v4/data"
 
-STAGES = ["流動性", "MACD翻紅", "零軸之上", "站上20MA", "站上60MA",
-          "乖離不過大", "放量", "週線MACD為正"]
+STAGES = ["流動性", "MACD翻紅", "零軸之上", "站上20MA", "站上60MA", "乖離不過大", "放量"]
+if WEEKLY_MODE == "filter":
+    STAGES = STAGES + ["週線MACD為正"]
 
 
 def load_env(path: str = ".env") -> None:
@@ -132,6 +138,7 @@ def check(df: pd.DataFrame):
     prev5 = vol.iloc[-6:-1].mean()
     ratio = vol.iloc[-1] / prev5 if prev5 > 0 else 0.0
     _, whist = macd_hist(close.resample("W-FRI").last().dropna())
+    weekly_ok = bool(whist.iloc[-1] > 0)   # 無論 WEEKLY_MODE 為何都算出來，tag 模式要顯示
 
     above20 = close.iloc[-1] > ma20.iloc[-1]
     if REQUIRE_MA_RISING:
@@ -145,8 +152,10 @@ def check(df: pd.DataFrame):
         (not USE_MA60) or close.iloc[-1] > ma60.iloc[-1],
         MAX_BIAS is None or bias <= MAX_BIAS,
         ratio >= VOL_RATIO,
-        (not USE_WEEKLY) or whist.iloc[-1] > 0,
     ]
+    if WEEKLY_MODE == "filter":
+        conds.append((not USE_WEEKLY) or weekly_ok)
+
     passed = 0
     for ok in conds:
         if not ok:
@@ -158,6 +167,7 @@ def check(df: pd.DataFrame):
         "chg": float(close.iloc[-1] / close.iloc[-2] - 1) * 100,
         "ratio": float(ratio),
         "bias": float(bias),
+        "weekly_ok": weekly_ok,
     }, passed
 
 
@@ -290,20 +300,46 @@ def notify(text: str, dry_run: bool) -> None:
     send_telegram(text)
 
 
+def weekly_pass(h: dict) -> bool:
+    return bool(h.get("weekly_ok"))
+
+
+def chip_pass_flag(h: dict) -> bool:
+    """有查到籌碼且外資或投信買超；查不到視為不符合（跟 chip_ok() 的「保留但標未知」不同，
+    這裡只用來決定要不要標 ⭐，不影響股票會不會被列出來）。"""
+    return "foreign" in h and (h["foreign"] > 0 or h["trust"] > 0)
+
+
 def build_message(hits, data_date, total, funnel, market_note, chip_note="", chip_pass=None) -> str:
     lines = [f"📈 MACD 翻紅篩選（資料日 {data_date} 收盤）", f"大盤：{market_note}", ""]
 
     steps = [f"掃描 {total}"] + [f"{n} {c}" for n, c in zip(STAGES, funnel)]
     if chip_pass is not None:
         steps.append(f"法人買超 {chip_pass}")
-    lines += ["【逐關剩餘檔數】", " → ".join(steps), ""]
+    lines += ["【逐關剩餘檔數】", " → ".join(steps)]
+
+    # tag 模式：週線 / 籌碼不刷股票，額外補一行統計讓你知道有多少檔符合
+    show_tags = WEEKLY_MODE == "tag" or CHIPS_MODE == "tag"
+    if show_tags and hits:
+        weekly_cnt = sum(1 for h in hits if weekly_pass(h))
+        chip_cnt = sum(1 for h in hits if chip_pass_flag(h))
+        both_cnt = sum(1 for h in hits if weekly_pass(h) and chip_pass_flag(h))
+        lines.append(f"其中週線為正 {weekly_cnt} 檔、法人買超 {chip_cnt} 檔、兩者皆符合 {both_cnt} 檔")
+    lines.append("")
+
+    if show_tags:
+        # 兩者皆符合的排最前面（⭐），其餘照舊依量比排序
+        hits = sorted(hits, key=lambda h: (not (weekly_pass(h) and chip_pass_flag(h)), -h["ratio"]))
 
     if not hits:
         lines.append("沒有符合全部條件的股票。")
     for h in hits[:MAX_RESULTS]:
         code = h["symbol"].split(".")[0]
-        lines.append(f"{code} {h['name']}  {h['close']:.2f} ({h['chg']:+.1f}%)")
+        star = "⭐ " if show_tags and weekly_pass(h) and chip_pass_flag(h) else ""
+        lines.append(f"{star}{code} {h['name']}  {h['close']:.2f} ({h['chg']:+.1f}%)")
         detail = f"   量比 {h['ratio']:.1f}｜乖離 {h['bias']:+.1f}%"
+        if USE_WEEKLY:
+            detail += f"｜週線 {'✅' if weekly_pass(h) else '❌'}"
         if "foreign" in h:
             detail += f"｜外資 {h['foreign']:+,.0f}｜投信 {h['trust']:+,.0f}"
         elif USE_CHIPS:
@@ -344,8 +380,9 @@ def main(dry_run: bool = False):
     chip_note, chip_pass = "", None
     if USE_CHIPS and hits:
         chip_note = add_chips(hits, data_date)
-        hits = [h for h in hits if chip_ok(h)]
-        chip_pass = len(hits)
+        if CHIPS_MODE == "filter":
+            hits = [h for h in hits if chip_ok(h)]
+            chip_pass = len(hits)
 
     msg = build_message(hits, data_date, len(tickers), funnel, market_note, chip_note, chip_pass)
     notify(msg, dry_run)
