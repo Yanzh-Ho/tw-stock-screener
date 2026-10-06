@@ -1,7 +1,7 @@
 name: daily-screener
 on:
   schedule:
-    - cron: "30 13 * * 1-5"   # UTC 13:30 = 台北 21:30，週一到週五
+    - cron: "17 13 * * 1-5"   # UTC 13:17 = 台北 21:17，週一到週五（避開整點/半點的排程尖峰）
   workflow_dispatch:           # 可手動觸發測試
     inputs:
       dry_run:
