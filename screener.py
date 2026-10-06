@@ -5,7 +5,7 @@
 資料來源：
   - 股票清單：證交所 / 櫃買中心 OpenAPI（官方）
   - 歷史日線、加權指數：Yahoo Finance（yfinance，非官方）
-  - 三大法人：FinMind（只查通過其他條件的少數幾檔）
+  - 三大法人、融資融券：FinMind（只查通過其他條件的少數幾檔）
 
 環境變數（本機測試可寫在同目錄的 .env，見 .env.example）：
   TG_TOKEN       Telegram bot token（跟 @BotFather 申請）
@@ -40,6 +40,9 @@ MAX_BIAS = 10.0            # 4. 與 20MA 乖離上限（%），None = 不限制
 USE_CHIPS = True           # 5. 外資或投信近 N 日合計買超
 CHIP_DAYS = 3
 USE_WEEKLY = True          # 6. 週線 MACD 柱狀體 > 0
+USE_MARGIN = True          # 融資融券標註（只標註，不過濾）
+MARGIN_DAYS = 5            # 融資增減看近幾日
+SHORT_RATIO_HOT = 30.0     # 券資比 ≥ 此值（%）標 🔥
 
 # WEEKLY_MODE / CHIPS_MODE："filter"＝刷掉不符合的股票（原本行為）
 #                           "tag"＝不刷掉，只在訊息裡標示 ✅/❌ 與數字
@@ -271,6 +274,53 @@ def add_chips(hits: list[dict], data_date) -> str:
     return note
 
 
+def add_margin(hits: list[dict], data_date) -> str:
+    """
+    幫名單上每檔加上融資融券標註（只標註，不過濾）：
+      券資比 = 融券餘額 ÷ 融資餘額（%）、融資近 MARGIN_DAYS 日增減（張）。
+    融資餘額為 0 或查不到資料 → 不寫入欄位，訊息顯示「資券未知」。回傳狀態說明。
+    """
+    token = os.environ.get("FINMIND_TOKEN", "")
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    start = (data_date - timedelta(days=15)).isoformat()
+    note, used_dates = "", set()
+
+    for h in hits[:MAX_CHIP_QUERIES]:
+        try:
+            r = requests.get(FINMIND_URL, headers=headers, timeout=30, params={
+                "dataset": "TaiwanStockMarginPurchaseShortSale",
+                "data_id": h["symbol"].split(".")[0],
+                "start_date": start,
+            })
+            if r.status_code != 200:
+                # 跟籌碼一樣：出錯就立刻停手，避免被 FinMind 封鎖
+                note = f"FinMind 回應 {r.status_code}，部分資券未查"
+                break
+            df = pd.DataFrame(r.json().get("data", []))
+            if df.empty:
+                continue
+            df = df[df["date"] <= data_date.isoformat()].sort_values("date").tail(MARGIN_DAYS)
+            if df.empty:
+                continue
+            last = df.iloc[-1]
+            margin = float(last["MarginPurchaseTodayBalance"])
+            if margin <= 0:
+                continue
+            h["short_ratio"] = float(last["ShortSaleTodayBalance"]) / margin * 100
+            h["margin_chg"] = margin - float(df.iloc[0]["MarginPurchaseYesterdayBalance"])
+            used_dates.add(last["date"])
+        except Exception as e:
+            note = f"資券查詢失敗（{type(e).__name__}），部分未查"
+            break
+        time.sleep(0.5)
+
+    stale = sorted(d for d in used_dates if d != data_date.isoformat())
+    if stale:
+        stale_note = f"資券資料尚未更新到資料日 {data_date}，用的是 {'、'.join(stale)} 的資料"
+        note = f"{note}；{stale_note}" if note else stale_note
+    return note
+
+
 def chip_ok(h: dict) -> bool:
     """有查到籌碼 → 外資或投信買超才留；沒查到 → 保留但訊息會標「籌碼未知」。"""
     if "foreign" not in h:
@@ -310,7 +360,8 @@ def chip_pass_flag(h: dict) -> bool:
     return "foreign" in h and (h["foreign"] > 0 or h["trust"] > 0)
 
 
-def build_message(hits, data_date, total, funnel, market_note, chip_note="", chip_pass=None) -> str:
+def build_message(hits, data_date, total, funnel, market_note, chip_note="", chip_pass=None,
+                  margin_note="") -> str:
     lines = [f"📈 MACD 翻紅篩選（資料日 {data_date} 收盤）", f"大盤：{market_note}", ""]
 
     steps = [f"掃描 {total}"] + [f"{n} {c}" for n, c in zip(STAGES, funnel)]
@@ -345,10 +396,18 @@ def build_message(hits, data_date, total, funnel, market_note, chip_note="", chi
         elif USE_CHIPS:
             detail += "｜籌碼未知"
         lines.append(detail)
+        if USE_MARGIN:
+            if "short_ratio" in h:
+                fire = "🔥" if h["short_ratio"] >= SHORT_RATIO_HOT else ""
+                lines.append(f"   券資比 {fire}{h['short_ratio']:.1f}%｜融資{MARGIN_DAYS}日 {h['margin_chg']:+,.0f} 張")
+            else:
+                lines.append("   資券未知")
     if len(hits) > MAX_RESULTS:
         lines.append(f"…其餘 {len(hits) - MAX_RESULTS} 檔省略")
     if chip_note:
         lines += ["", f"⚠️ {chip_note}"]
+    if margin_note:
+        lines += ([] if chip_note else [""]) + [f"⚠️ {margin_note}"]
     lines += ["", "※ 規則篩選結果，非買賣建議"]
     return "\n".join(lines)
 
@@ -384,7 +443,10 @@ def main(dry_run: bool = False):
             hits = [h for h in hits if chip_ok(h)]
             chip_pass = len(hits)
 
-    msg = build_message(hits, data_date, len(tickers), funnel, market_note, chip_note, chip_pass)
+    margin_note = add_margin(hits, data_date) if USE_MARGIN and hits else ""
+
+    msg = build_message(hits, data_date, len(tickers), funnel, market_note, chip_note, chip_pass,
+                        margin_note)
     notify(msg, dry_run)
 
 
