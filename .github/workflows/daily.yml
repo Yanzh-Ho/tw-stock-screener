@@ -8,18 +8,37 @@ on:
         description: "只在 log 印出訊息，不送 Telegram"
         type: boolean
         default: false
+permissions:
+  contents: read
+  actions: read                # 讓排程 run 查詢今天是否已手動補發過
 jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 30        # 全市場掃描約 3-6 分鐘，卡住就讓它失敗而不是跑滿 6 小時
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      # 排程常延遲；若本機 21:30 補發的手動 run 已成功或在跑，延遲到的排程 run 就跳過，避免重複推播
+      - id: dedupe
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          since=$(date -u +%Y-%m-%dT13:00:00Z)
+          n=$(gh run list -R "$GITHUB_REPOSITORY" --workflow daily.yml -L 20 \
+            --json databaseId,createdAt,status,conclusion \
+            --jq "[.[] | select(.databaseId != ${{ github.run_id }}) | select(.createdAt >= \"$since\")
+                        | select(.status != \"completed\" or .conclusion == \"success\")] | length")
+          echo "already=$([ "$n" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: steps.dedupe.outputs.already != 'true'
+        uses: actions/checkout@v4
+      - if: steps.dedupe.outputs.already != 'true'
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -r requirements.txt
-      - run: python screener.py ${{ inputs.dry_run && '--dry-run' || '' }}
+      - if: steps.dedupe.outputs.already != 'true'
+        run: pip install -r requirements.txt
+      - if: steps.dedupe.outputs.already != 'true'
+        run: python screener.py ${{ inputs.dry_run && '--dry-run' || '' }}
         env:
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}

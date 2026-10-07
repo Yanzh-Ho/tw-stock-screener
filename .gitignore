@@ -14,3 +14,4 @@ venv/
 *:Zone.Identifier
 .DS_Store
 *.save
+fallback.log
