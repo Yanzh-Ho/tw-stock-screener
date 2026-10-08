@@ -52,6 +52,7 @@ CHIPS_MODE = "tag"
 MAX_RESULTS = 30           # 訊息最多列幾檔
 MAX_CHIP_QUERIES = 60      # 最多查幾檔籌碼（保護 FinMind 額度）
 BATCH = 200                # 每批下載幾檔
+MIN_FRESH_RATIO = 0.8      # 最新資料日至少要有這個比例的股票，否則視為 Yahoo 尚未更新完、不送出
 # ------------------------------------------------------
 
 TWSE_URL = "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL"
@@ -214,9 +215,16 @@ def scan(tickers: dict[str, str]):
 
     if not frames:
         return [], None, []
-    data_date = max(df.index[-1].date() for df in frames.values())
+    # 資料日取最新日期，但 Yahoo 是陸續更新的：只有少數幾檔到最新日時代表還在更新中，
+    # 這時照跑會把其他股票全當成停牌跳過、送出錯誤的空名單，所以直接中止（run 失敗，之後可補發）
+    last_dates = [df.index[-1].date() for df in frames.values()]
+    data_date = max(last_dates)
+    fresh = last_dates.count(data_date) / len(last_dates)
+    if fresh < MIN_FRESH_RATIO:
+        raise SystemExit(f"Yahoo 資料更新中：只有 {fresh:.0%} 的股票有 {data_date} 的資料"
+                         f"（門檻 {MIN_FRESH_RATIO:.0%}），本次不送出，請稍後再跑")
 
-    stale = sum(1 for df in frames.values() if df.index[-1].date() != data_date)
+    stale = sum(1 for d in last_dates if d != data_date)
     print(f"取得日線 {len(frames)}/{len(symbols)} 檔，資料日 {data_date}；"
           f"{stale} 檔最後交易日較舊（停牌或未更新）跳過，實際分析 {len(frames) - stale} 檔",
           flush=True)
