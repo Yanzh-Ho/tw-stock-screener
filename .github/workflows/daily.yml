@@ -8,8 +8,12 @@ on:
         description: "只在 log 印出訊息，不送 Telegram"
         type: boolean
         default: false
+      backfill:
+        description: "用歷史股價重建追蹤清單（過去 20 個交易日），會覆蓋現有清單"
+        type: boolean
+        default: false
 permissions:
-  contents: read
+  contents: write              # 追蹤清單 tracking.json 每次執行後 commit 回 repo
   actions: read                # 讓排程 run 查詢今天是否已手動補發過
 jobs:
   run:
@@ -38,8 +42,18 @@ jobs:
       - if: steps.dedupe.outputs.already != 'true'
         run: pip install -r requirements.txt
       - if: steps.dedupe.outputs.already != 'true'
-        run: python screener.py ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: python screener.py ${{ inputs.dry_run && '--dry-run' || '' }} ${{ inputs.backfill && '--backfill' || '' }}
         env:
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
+      # dry-run 不寫入清單，所以也不 commit；screener 失敗時（例如資料未更新完中止）這步不會執行
+      - if: steps.dedupe.outputs.already != 'true' && !inputs.dry_run
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tracking.json
+          if ! git diff --cached --quiet; then
+            git commit -m "更新追蹤清單 $(date +%F)"
+            git pull --rebase && git push
+          fi

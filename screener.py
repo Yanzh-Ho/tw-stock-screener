@@ -26,6 +26,8 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import requests
 
+import tracker
+
 # ---------- 可調參數（每個條件都能單獨開關）----------
 INCLUDE_OTC = True         # 是否包含上櫃
 MIN_AVG_VOL_LOTS = 1000    # 20 日均量門檻（張）
@@ -52,6 +54,8 @@ CHIPS_MODE = "tag"
 MAX_RESULTS = 30           # 訊息最多列幾檔
 MAX_CHIP_QUERIES = 60      # 最多查幾檔籌碼（保護 FinMind 額度）
 BATCH = 200                # 每批下載幾檔
+HIGH_PRICE_MIN = 500       # 「多頭中的高價股」清單的股價門檻（元），None = 不出這份清單
+HIGH_PRICE_MAX = 15        # 這份清單最多列幾檔（翻紅天數少的優先）
 MIN_FRESH_RATIO = 0.8      # 最新資料日至少要有這個比例的股票，否則視為 Yahoo 尚未更新完、不送出
 # ------------------------------------------------------
 
@@ -190,7 +194,7 @@ def market_status():
 
 
 def scan(tickers: dict[str, str]):
-    """回傳 (符合清單, 資料日, 漏斗統計)。"""
+    """回傳 (符合清單, 資料日, 漏斗統計, 全部日線)。"""
     import yfinance as yf
 
     symbols = list(tickers)
@@ -214,7 +218,7 @@ def scan(tickers: dict[str, str]):
         time.sleep(2)  # 對 Yahoo 客氣一點，避免被擋
 
     if not frames:
-        return [], None, []
+        return [], None, [], frames
     # 資料日取最新日期，但 Yahoo 是陸續更新的：只有少數幾檔到最新日時代表還在更新中，
     # 這時照跑會把其他股票全當成停牌跳過、送出錯誤的空名單，所以直接中止（run 失敗，之後可補發）
     last_dates = [df.index[-1].date() for df in frames.values()]
@@ -238,7 +242,7 @@ def scan(tickers: dict[str, str]):
             funnel[i] += 1
         if res:
             hits.append({"symbol": s, "name": tickers[s], **res})
-    return sorted(hits, key=lambda x: x["ratio"], reverse=True), data_date, funnel
+    return sorted(hits, key=lambda x: x["ratio"], reverse=True), data_date, funnel, frames
 
 
 def add_chips(hits: list[dict], data_date) -> str:
@@ -420,7 +424,53 @@ def build_message(hits, data_date, total, funnel, market_note, chip_note="", chi
     return "\n".join(lines)
 
 
-def main(dry_run: bool = False):
+def high_price_trend(frames: dict, tickers: dict[str, str], data_date, exclude=()) -> list[dict]:
+    """
+    已在多頭中的高價股：主名單只抓「翻紅當天」，高價股多半早就翻紅而看不到，另外列一份。
+    條件：收盤 ≥ HIGH_PRICE_MIN、流動性達標、柱狀體 > 0、DIF > 0、站上 20MA 與 60MA。
+    exclude 是主名單已列的代號，不重複列。依翻紅天數由少到多排序。
+    """
+    out = []
+    for s, df in frames.items():
+        if s in exclude or s not in tickers or df.index[-1].date() != data_date:
+            continue
+        df = df.dropna(subset=["Close", "Volume"])
+        if len(df) < 130:
+            continue
+        close, vol = df["Close"], df["Volume"]
+        if close.iloc[-1] < HIGH_PRICE_MIN or vol.iloc[-20:].mean() / 1000 < MIN_AVG_VOL_LOTS:
+            continue
+        dif, hist = macd_hist(close)
+        ma20, ma60 = close.rolling(20).mean().iloc[-1], close.rolling(60).mean().iloc[-1]
+        if not (hist.iloc[-1] > 0 and dif.iloc[-1] > 0 and close.iloc[-1] > ma20 and close.iloc[-1] > ma60):
+            continue
+        neg = (hist <= 0).to_numpy().nonzero()[0]   # 最後一根非正柱之後的天數 = 已翻紅幾天
+        out.append({
+            "symbol": s, "name": tickers[s],
+            "close": float(close.iloc[-1]),
+            "chg": float(close.iloc[-1] / close.iloc[-2] - 1) * 100,
+            "bias": float(close.iloc[-1] / ma20 - 1) * 100,
+            "days": int(len(hist) - 1 - neg[-1]) if len(neg) else len(hist),
+        })
+    return sorted(out, key=lambda x: (x["days"], -x["chg"]))
+
+
+def build_high_price_message(rows: list[dict], data_date) -> str:
+    lines = [f"💎 多頭中的高價股（≥{HIGH_PRICE_MIN} 元，資料日 {data_date}）",
+             "條件：MACD 柱狀體為正、DIF > 0、站上 20MA 與 60MA", ""]
+    if not rows:
+        lines.append("今天沒有符合的高價股。")
+    for h in rows[:HIGH_PRICE_MAX]:
+        hot = " ⚠️" if MAX_BIAS is not None and h["bias"] > MAX_BIAS else ""
+        lines.append(f"{h['symbol'].split('.')[0]} {h['name']}  {h['close']:,.0f} ({h['chg']:+.1f}%)"
+                     f"｜翻紅第 {h['days']} 天｜乖離 {h['bias']:+.1f}%{hot}")
+    if len(rows) > HIGH_PRICE_MAX:
+        lines.append(f"…其餘 {len(rows) - HIGH_PRICE_MAX} 檔省略（翻紅更久）")
+    lines += ["", "※ 這份只看趨勢，不要求當天翻紅與放量；⚠️ = 乖離超過上限，非買賣建議"]
+    return "\n".join(lines)
+
+
+def main(dry_run: bool = False, do_backfill: bool = False):
     load_env()
     if not dry_run:
         missing = [k for k in ("TG_TOKEN", "TG_CHAT_ID") if not os.environ.get(k)]
@@ -433,33 +483,60 @@ def main(dry_run: bool = False):
     market_ok, market_note = market_status() if USE_MARKET_FILTER else (True, "濾網未啟用")
     if not market_ok:
         notify(f"📉 大盤濾網未過，今天不出名單\n{market_note}", dry_run)
-        return
+        # 不出名單也照樣掃描，追蹤清單仍要每天檢查（只是當天不加入新股）
 
     tickers = get_tickers()
     print(f"共 {len(tickers)} 檔，開始掃描…")
-    hits, data_date, funnel = scan(tickers)
+    hits, data_date, funnel, frames = scan(tickers)
     if data_date is None:
         notify("⚠️ 今天抓不到任何股價資料，請檢查 Yahoo 是否擋連線。", dry_run)
         return
     if data_date != today:
         print(f"[提醒] 最新資料日是 {data_date}，不是今天（休市或資料未更新）。")
+    if not market_ok:
+        hits = []
+    picked = list(hits)        # 通過到「放量」的全部，追蹤清單用（不受籌碼過濾、訊息檔數上限影響）
 
-    chip_note, chip_pass = "", None
-    if USE_CHIPS and hits:
-        chip_note = add_chips(hits, data_date)
-        if CHIPS_MODE == "filter":
-            hits = [h for h in hits if chip_ok(h)]
-            chip_pass = len(hits)
+    if market_ok:
+        chip_note, chip_pass = "", None
+        if USE_CHIPS and hits:
+            chip_note = add_chips(hits, data_date)
+            if CHIPS_MODE == "filter":
+                hits = [h for h in hits if chip_ok(h)]
+                chip_pass = len(hits)
 
-    margin_note = add_margin(hits, data_date) if USE_MARGIN and hits else ""
+        margin_note = add_margin(hits, data_date) if USE_MARGIN and hits else ""
 
-    msg = build_message(hits, data_date, len(tickers), funnel, market_note, chip_note, chip_pass,
-                        margin_note)
-    notify(msg, dry_run)
+        msg = build_message(hits, data_date, len(tickers), funnel, market_note, chip_note, chip_pass,
+                            margin_note)
+        notify(msg, dry_run)
+
+        if HIGH_PRICE_MIN is not None:
+            rows = high_price_trend(frames, tickers, data_date, exclude={h["symbol"] for h in picked})
+            notify(build_high_price_message(rows, data_date), dry_run)
+
+    # ---------- 追蹤清單 ----------
+    twii = tracker.fetch_index()
+    if do_backfill:
+        print(f"補登過去 {tracker.TRACK_DAYS} 個交易日…", flush=True)
+        state, history = tracker.backfill(frames, tickers, data_date, twii, USE_MARKET_FILTER)
+    else:
+        state, history = tracker.load(), None
+    missing = [e["symbol"] for e in state["active"] if e["symbol"] not in frames]
+    frames = {**frames, **tracker.fetch_frames(missing)}
+    tracker.step(state, data_date, frames, picked)
+    notify(tracker.build_message(state, frames, data_date, twii), dry_run)
+    if history is not None:
+        notify(tracker.backfill_summary(history, state, frames, data_date), dry_run)
+    if not dry_run:
+        tracker.save(state)
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="台股每日 MACD 翻紅篩選")
     ap.add_argument("--dry-run", action="store_true",
-                    help="照常掃描，訊息只印在終端機，不送 Telegram")
-    main(dry_run=ap.parse_args().dry_run)
+                    help="照常掃描，訊息只印在終端機，不送 Telegram，也不寫入追蹤清單")
+    ap.add_argument("--backfill", action="store_true",
+                    help=f"用歷史股價重建追蹤清單（過去 {tracker.TRACK_DAYS} 個交易日），會覆蓋現有清單")
+    args = ap.parse_args()
+    main(dry_run=args.dry_run, do_backfill=args.backfill)

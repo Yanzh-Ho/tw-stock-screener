@@ -30,6 +30,26 @@
 - 日線、加權指數：Yahoo Finance（`yfinance`，非官方）
 - 三大法人買賣超：[FinMind](https://finmindtrade.com)（只查少數幾檔以節省額度）
 
+## 追蹤清單
+
+每天通過到「放量」的股票自動加入追蹤清單（`tracking.json`），之後每天另發一則訊息：
+
+- ✅ 續留：收盤仍在 20MA 之上；⚠️ 警示：仍在 20MA 之上但 MACD 柱狀體翻負
+- ❌ 跌破 20MA 當天通知一次並移出；🎓 追蹤滿 20 個交易日期滿移出
+- 追蹤期間再次入選不重複加入；大盤濾網未過的日子照樣檢查清單，只是不加新股
+- 同一個資料日重跑（補發）不會重複異動清單
+
+清單由 workflow 每次執行後 commit 回 repo；`--dry-run` 不寫入也不 commit。
+`--backfill` 會用歷史股價重算過去 20 個交易日的入選並套用移除規則，**覆蓋**現有清單，
+並另外送出一份補登摘要。
+
+## 多頭中的高價股
+
+主名單只抓「翻紅當天」，高價股多半早就翻紅、很少上榜，所以每天另發一則訊息列出已在多頭中的高價股：
+收盤 ≥ `HIGH_PRICE_MIN`（預設 500 元）、20 日均量達標、MACD 柱狀體為正、DIF > 0、站上 20MA 與 60MA。
+不要求當天翻紅與放量；依「翻紅第幾天」由少到多排序，最多列 `HIGH_PRICE_MAX`（預設 15）檔，
+乖離超過 `MAX_BIAS` 的標 ⚠️。主名單已列的不重複；大盤濾網未過時不發。`HIGH_PRICE_MIN = None` 可關閉。
+
 ## 設定步驟
 
 ### 1. 本機
@@ -55,8 +75,12 @@ cp .env.example .env    # 填入 TG_TOKEN / TG_CHAT_ID / FINMIND_TOKEN
 
 ```bash
 python screener.py --dry-run   # 掃描 + 訊息印在終端機，不送 Telegram（測試用）
-python screener.py             # 正式執行，會推播
+python screener.py             # 正式執行，會推播並更新 tracking.json
+python screener.py --backfill --dry-run   # 預覽補登過去 20 個交易日的追蹤清單
 ```
+
+Yahoo 的資料是收盤後陸續更新的。最新資料日的股票不到 `MIN_FRESH_RATIO`（80%）時，
+程式會中止、不送出訊息（run 標記為失敗），稍後再跑即可。
 
 全市場掃描約 2000 檔，分 10 批向 Yahoo 下載，批次之間有 2 秒間隔，整趟約 3–6 分鐘。
 
@@ -78,7 +102,10 @@ python check_sources.py telegram   # 驗證 token / chat_id
 
 `.github/workflows/daily.yml` 每週一至週五 UTC 13:30（台北 21:30）執行，
 也可以在 Actions 頁面手動 `Run workflow`。需要在 repo 設定三個 secrets：
-`TG_TOKEN`、`TG_CHAT_ID`、`FINMIND_TOKEN`。
+`TG_TOKEN`、`TG_CHAT_ID`、`FINMIND_TOKEN`。手動執行時可勾選 `dry_run`、`backfill`。
+
+本機另有 `fallback_trigger.sh`，由 Windows 工作排程器（工作名稱 `tw-stock-screener-fallback`，透過 `wsl.exe` 呼叫）在週一至週五台北 21:30 執行，電腦當時沒開則開機後補跑：
+今天還沒有成功或執行中的 run 就手動觸發一次（電腦需開著並已登入，WSL 會自動被喚起）。
 
 ## 如何調整參數
 
