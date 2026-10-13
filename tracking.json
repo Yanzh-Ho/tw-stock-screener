@@ -1,0 +1,66 @@
+{
+  "as_of": "2026-10-13",
+  "active": [
+    {
+      "symbol": "2609.TW",
+      "name": "陽明",
+      "entry_date": "2026-10-13",
+      "entry_price": 64.5
+    },
+    {
+      "symbol": "1808.TW",
+      "name": "潤隆",
+      "entry_date": "2026-10-13",
+      "entry_price": 35.5
+    },
+    {
+      "symbol": "2618.TW",
+      "name": "長榮航",
+      "entry_date": "2026-10-13",
+      "entry_price": 43.0
+    },
+    {
+      "symbol": "2880.TW",
+      "name": "華南金",
+      "entry_date": "2026-10-13",
+      "entry_price": 49.35
+    },
+    {
+      "symbol": "2006.TW",
+      "name": "東和鋼鐵",
+      "entry_date": "2026-10-13",
+      "entry_price": 88.2
+    },
+    {
+      "symbol": "8932.TWO",
+      "name": "智通*",
+      "entry_date": "2026-10-13",
+      "entry_price": 95.0
+    },
+    {
+      "symbol": "4904.TW",
+      "name": "遠傳",
+      "entry_date": "2026-10-13",
+      "entry_price": 107.5
+    },
+    {
+      "symbol": "1904.TW",
+      "name": "正隆",
+      "entry_date": "2026-10-13",
+      "entry_price": 25.5
+    },
+    {
+      "symbol": "2412.TW",
+      "name": "中華電",
+      "entry_date": "2026-10-13",
+      "entry_price": 148.0
+    },
+    {
+      "symbol": "3264.TWO",
+      "name": "欣銓",
+      "entry_date": "2026-10-13",
+      "entry_price": 268.5
+    }
+  ],
+  "removed_today": []
+}
