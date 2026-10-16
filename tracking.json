@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-10-15",
+  "as_of": "2026-10-16",
   "active": [
     {
       "symbol": "2609.TW",
@@ -92,16 +92,5 @@
       "entry_price": 126.5
     }
   ],
-  "removed_today": [
-    {
-      "symbol": "8932.TWO",
-      "name": "智通*",
-      "entry_date": "2026-10-13",
-      "entry_price": 95.0,
-      "exit_date": "2026-10-15",
-      "exit_price": 91.5999984741211,
-      "reason": "drop",
-      "ret": -3.578948974609375
-    }
-  ]
+  "removed_today": []
 }
