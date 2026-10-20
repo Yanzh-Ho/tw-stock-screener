@@ -20,7 +20,7 @@
 
 另外兩道獨立濾網：
 
-- **大盤濾網**（`USE_MARKET_FILTER`）：加權指數收盤必須在 20MA 之上，否則當天不出名單。
+- **大盤濾網**（`USE_MARKET_FILTER`，預設關閉）：開啟時加權指數收盤必須在 20MA 之上，否則當天不出名單。
 - **籌碼濾網**（`USE_CHIPS`）：通過前八關的個股才去查 FinMind，外資或投信近
   `CHIP_DAYS` 日合計買超才留下。查不到籌碼的個股會保留並標記「籌碼未知」，不會默默刪掉。
 
@@ -119,7 +119,7 @@ python check_sources.py telegram   # 驗證 token / chat_id
 | `VOL_RATIO` | `1.5` | 當日量 / 前 5 日均量的放量倍數 |
 | `REQUIRE_MA_RISING` | `False` | 另外要求 20MA 上揚，很嚴格 |
 | `MA_SLOPE_DAYS` | `5` | 判斷 20MA 上揚時回看幾天 |
-| `USE_MARKET_FILTER` | `True` | 大盤濾網開關 |
+| `USE_MARKET_FILTER` | `False` | 大盤濾網開關（關閉時大盤在 20MA 之下也照常出名單） |
 | `USE_ZERO_LINE` | `True` | 要求 DIF > 0 |
 | `USE_MA60` | `True` | 要求收盤 > 60MA |
 | `MAX_BIAS` | `10.0` | 乖離上限（%），設 `None` 不限制 |

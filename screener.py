@@ -35,7 +35,7 @@ VOL_RATIO = 1.5            # 今日量 / 前 5 日均量
 REQUIRE_MA_RISING = False  # True = 還要求 20MA 上揚（很嚴格）
 MA_SLOPE_DAYS = 5
 
-USE_MARKET_FILTER = True   # 1. 加權指數收盤 > 20MA 才出名單
+USE_MARKET_FILTER = False  # 1. True = 加權指數收盤 > 20MA 才出名單（已關閉：每天都出名單）
 USE_ZERO_LINE = True       # 2. DIF > 0（零軸之上翻紅）
 USE_MA60 = True            # 3. 收盤 > 60MA
 MAX_BIAS = 10.0            # 4. 與 20MA 乖離上限（%），None = 不限制
