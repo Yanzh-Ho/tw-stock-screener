@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-10-19",
+  "as_of": "2026-10-20",
   "active": [
     {
       "symbol": "2609.TW",
@@ -12,12 +12,6 @@
       "name": "潤隆",
       "entry_date": "2026-10-13",
       "entry_price": 35.5
-    },
-    {
-      "symbol": "2618.TW",
-      "name": "長榮航",
-      "entry_date": "2026-10-13",
-      "entry_price": 43.0
     },
     {
       "symbol": "2880.TW",
@@ -38,22 +32,10 @@
       "entry_price": 107.5
     },
     {
-      "symbol": "1904.TW",
-      "name": "正隆",
-      "entry_date": "2026-10-13",
-      "entry_price": 25.5
-    },
-    {
       "symbol": "2412.TW",
       "name": "中華電",
       "entry_date": "2026-10-13",
       "entry_price": 148.0
-    },
-    {
-      "symbol": "3264.TWO",
-      "name": "欣銓",
-      "entry_date": "2026-10-13",
-      "entry_price": 268.5
     },
     {
       "symbol": "6153.TW",
@@ -92,5 +74,36 @@
       "entry_price": 126.5
     }
   ],
-  "removed_today": []
+  "removed_today": [
+    {
+      "symbol": "2618.TW",
+      "name": "長榮航",
+      "entry_date": "2026-10-13",
+      "entry_price": 43.0,
+      "exit_date": "2026-10-20",
+      "exit_price": 42.349998474121094,
+      "reason": "drop",
+      "ret": -1.5116314555323362
+    },
+    {
+      "symbol": "1904.TW",
+      "name": "正隆",
+      "entry_date": "2026-10-13",
+      "entry_price": 25.5,
+      "exit_date": "2026-10-20",
+      "exit_price": 24.350000381469727,
+      "reason": "drop",
+      "ret": -4.50980242560891
+    },
+    {
+      "symbol": "3264.TWO",
+      "name": "欣銓",
+      "entry_date": "2026-10-13",
+      "entry_price": 268.5,
+      "exit_date": "2026-10-20",
+      "exit_price": 247.0,
+      "reason": "drop",
+      "ret": -8.007448789571692
+    }
+  ]
 }
