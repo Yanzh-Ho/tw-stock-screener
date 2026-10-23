@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-10-21",
+  "as_of": "2026-10-22",
   "active": [
     {
       "symbol": "2609.TW",
@@ -36,12 +36,6 @@
       "name": "中華電",
       "entry_date": "2026-10-13",
       "entry_price": 148.0
-    },
-    {
-      "symbol": "6153.TW",
-      "name": "嘉聯益",
-      "entry_date": "2026-10-14",
-      "entry_price": 19.0
     },
     {
       "symbol": "2851.TW",
@@ -98,5 +92,16 @@
       "entry_price": 195.0
     }
   ],
-  "removed_today": []
+  "removed_today": [
+    {
+      "symbol": "6153.TW",
+      "name": "嘉聯益",
+      "entry_date": "2026-10-14",
+      "entry_price": 19.0,
+      "exit_date": "2026-10-22",
+      "exit_price": 17.75,
+      "reason": "drop",
+      "ret": -6.578947368421051
+    }
+  ]
 }
