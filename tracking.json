@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-10-23",
+  "as_of": "2026-10-27",
   "active": [
     {
       "symbol": "2609.TW",
@@ -68,12 +68,6 @@
       "entry_price": 126.5
     },
     {
-      "symbol": "4949.TW",
-      "name": "有成精密",
-      "entry_date": "2026-10-21",
-      "entry_price": 85.8
-    },
-    {
       "symbol": "1809.TW",
       "name": "中釉",
       "entry_date": "2026-10-21",
@@ -90,7 +84,30 @@
       "name": "緯創",
       "entry_date": "2026-10-21",
       "entry_price": 195.0
+    },
+    {
+      "symbol": "2520.TW",
+      "name": "冠德",
+      "entry_date": "2026-10-27",
+      "entry_price": 38.1
+    },
+    {
+      "symbol": "2406.TW",
+      "name": "國碩",
+      "entry_date": "2026-10-27",
+      "entry_price": 30.5
     }
   ],
-  "removed_today": []
+  "removed_today": [
+    {
+      "symbol": "4949.TW",
+      "name": "有成精密",
+      "entry_date": "2026-10-21",
+      "entry_price": 85.8,
+      "exit_date": "2026-10-27",
+      "exit_price": 78.69999694824219,
+      "reason": "drop",
+      "ret": -8.275061831885555
+    }
+  ]
 }
