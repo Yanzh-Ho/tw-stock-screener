@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-10-27",
+  "as_of": "2026-10-28",
   "active": [
     {
       "symbol": "2609.TW",
@@ -96,18 +96,37 @@
       "name": "國碩",
       "entry_date": "2026-10-27",
       "entry_price": 30.5
+    },
+    {
+      "symbol": "4540.TW",
+      "name": "全球傳動",
+      "entry_date": "2026-10-28",
+      "entry_price": 64.3
+    },
+    {
+      "symbol": "8240.TWO",
+      "name": "華宏",
+      "entry_date": "2026-10-28",
+      "entry_price": 58.5
+    },
+    {
+      "symbol": "4961.TW",
+      "name": "天鈺",
+      "entry_date": "2026-10-28",
+      "entry_price": 192.0
+    },
+    {
+      "symbol": "3533.TW",
+      "name": "嘉澤",
+      "entry_date": "2026-10-28",
+      "entry_price": 1955.0
+    },
+    {
+      "symbol": "2834.TW",
+      "name": "臺企銀",
+      "entry_date": "2026-10-28",
+      "entry_price": 18.0
     }
   ],
-  "removed_today": [
-    {
-      "symbol": "4949.TW",
-      "name": "有成精密",
-      "entry_date": "2026-10-21",
-      "entry_price": 85.8,
-      "exit_date": "2026-10-27",
-      "exit_price": 78.69999694824219,
-      "reason": "drop",
-      "ret": -8.275061831885555
-    }
-  ]
+  "removed_today": []
 }
