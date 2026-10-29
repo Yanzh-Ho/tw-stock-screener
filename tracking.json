@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-10-28",
+  "as_of": "2026-10-29",
   "active": [
     {
       "symbol": "2609.TW",
@@ -36,12 +36,6 @@
       "name": "中華電",
       "entry_date": "2026-10-13",
       "entry_price": 148.0
-    },
-    {
-      "symbol": "2851.TW",
-      "name": "中再保",
-      "entry_date": "2026-10-14",
-      "entry_price": 51.9
     },
     {
       "symbol": "3034.TW",
@@ -86,18 +80,6 @@
       "entry_price": 195.0
     },
     {
-      "symbol": "2520.TW",
-      "name": "冠德",
-      "entry_date": "2026-10-27",
-      "entry_price": 38.1
-    },
-    {
-      "symbol": "2406.TW",
-      "name": "國碩",
-      "entry_date": "2026-10-27",
-      "entry_price": 30.5
-    },
-    {
       "symbol": "4540.TW",
       "name": "全球傳動",
       "entry_date": "2026-10-28",
@@ -126,7 +108,50 @@
       "name": "臺企銀",
       "entry_date": "2026-10-28",
       "entry_price": 18.0
+    },
+    {
+      "symbol": "4714.TWO",
+      "name": "永捷",
+      "entry_date": "2026-10-29",
+      "entry_price": 13.1
+    },
+    {
+      "symbol": "4916.TW",
+      "name": "事欣科",
+      "entry_date": "2026-10-29",
+      "entry_price": 104.0
     }
   ],
-  "removed_today": []
+  "removed_today": [
+    {
+      "symbol": "2851.TW",
+      "name": "中再保",
+      "entry_date": "2026-10-14",
+      "entry_price": 51.9,
+      "exit_date": "2026-10-29",
+      "exit_price": 48.849998474121094,
+      "reason": "drop",
+      "ret": -5.876688874525826
+    },
+    {
+      "symbol": "2520.TW",
+      "name": "冠德",
+      "entry_date": "2026-10-27",
+      "entry_price": 38.1,
+      "exit_date": "2026-10-29",
+      "exit_price": 37.150001525878906,
+      "reason": "drop",
+      "ret": -2.4934343152784644
+    },
+    {
+      "symbol": "2406.TW",
+      "name": "國碩",
+      "entry_date": "2026-10-27",
+      "entry_price": 30.5,
+      "exit_date": "2026-10-29",
+      "exit_price": 30.0,
+      "reason": "drop",
+      "ret": -1.6393442622950838
+    }
+  ]
 }
