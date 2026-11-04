@@ -1,12 +1,6 @@
 {
-  "as_of": "2026-11-03",
+  "as_of": "2026-11-04",
   "active": [
-    {
-      "symbol": "1808.TW",
-      "name": "潤隆",
-      "entry_date": "2026-10-13",
-      "entry_price": 35.5
-    },
     {
       "symbol": "2880.TW",
       "name": "華南金",
@@ -46,84 +40,14 @@
   ],
   "removed_today": [
     {
-      "symbol": "2609.TW",
-      "name": "陽明",
+      "symbol": "1808.TW",
+      "name": "潤隆",
       "entry_date": "2026-10-13",
-      "entry_price": 64.5,
-      "exit_date": "2026-11-03",
-      "exit_price": 62.099998474121094,
+      "entry_price": 35.5,
+      "exit_date": "2026-11-04",
+      "exit_price": 33.150001525878906,
       "reason": "drop",
-      "ret": -3.7209325982618724
-    },
-    {
-      "symbol": "2006.TW",
-      "name": "東和鋼鐵",
-      "entry_date": "2026-10-13",
-      "entry_price": 88.2,
-      "exit_date": "2026-11-03",
-      "exit_price": 89.5999984741211,
-      "reason": "drop",
-      "ret": 1.5872998572801444
-    },
-    {
-      "symbol": "3034.TW",
-      "name": "聯詠",
-      "entry_date": "2026-10-14",
-      "entry_price": 560.0,
-      "exit_date": "2026-11-03",
-      "exit_price": 555.0,
-      "reason": "drop",
-      "ret": -0.8928571428571397
-    },
-    {
-      "symbol": "2379.TW",
-      "name": "瑞昱",
-      "entry_date": "2026-10-14",
-      "entry_price": 778.0,
-      "exit_date": "2026-11-03",
-      "exit_price": 756.0,
-      "reason": "drop",
-      "ret": -2.8277634961439535
-    },
-    {
-      "symbol": "2885.TW",
-      "name": "元大金",
-      "entry_date": "2026-10-14",
-      "entry_price": 72.2,
-      "exit_date": "2026-11-03",
-      "exit_price": 69.19999694824219,
-      "reason": "drop",
-      "ret": -4.155128880550995
-    },
-    {
-      "symbol": "1809.TW",
-      "name": "中釉",
-      "entry_date": "2026-10-21",
-      "entry_price": 47.3,
-      "exit_date": "2026-11-03",
-      "exit_price": 44.650001525878906,
-      "reason": "drop",
-      "ret": -5.602533771926199
-    },
-    {
-      "symbol": "2834.TW",
-      "name": "臺企銀",
-      "entry_date": "2026-10-28",
-      "entry_price": 18.0,
-      "exit_date": "2026-11-03",
-      "exit_price": 17.700000762939453,
-      "reason": "drop",
-      "ret": -1.6666624281141518
-    },
-    {
-      "symbol": "4916.TW",
-      "name": "事欣科",
-      "entry_date": "2026-10-29",
-      "entry_price": 104.0,
-      "exit_date": "2026-11-03",
-      "exit_price": 96.5999984741211,
-      "reason": "drop",
-      "ret": -7.11538608257587
+      "ret": -6.619714011608712
     }
   ]
 }
