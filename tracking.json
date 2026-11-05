@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-11-04",
+  "as_of": "2026-11-05",
   "active": [
     {
       "symbol": "2880.TW",
@@ -26,28 +26,34 @@
       "entry_price": 126.5
     },
     {
-      "symbol": "1528.TW",
-      "name": "恩德",
-      "entry_date": "2026-11-02",
-      "entry_price": 26.9
-    },
-    {
       "symbol": "2610.TW",
       "name": "華航",
       "entry_date": "2026-11-03",
       "entry_price": 20.7
+    },
+    {
+      "symbol": "7711.TW",
+      "name": "永擎",
+      "entry_date": "2026-11-05",
+      "entry_price": 627.0
+    },
+    {
+      "symbol": "1476.TW",
+      "name": "儒鴻",
+      "entry_date": "2026-11-05",
+      "entry_price": 339.5
     }
   ],
   "removed_today": [
     {
-      "symbol": "1808.TW",
-      "name": "潤隆",
-      "entry_date": "2026-10-13",
-      "entry_price": 35.5,
-      "exit_date": "2026-11-04",
-      "exit_price": 33.150001525878906,
+      "symbol": "1528.TW",
+      "name": "恩德",
+      "entry_date": "2026-11-02",
+      "entry_price": 26.9,
+      "exit_date": "2026-11-05",
+      "exit_price": 24.899999618530273,
       "reason": "drop",
-      "ret": -6.619714011608712
+      "ret": -7.434945656021286
     }
   ]
 }
