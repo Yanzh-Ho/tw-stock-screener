@@ -33,9 +33,9 @@ jobs:
                         | select(.status != \"completed\" or .conclusion == \"success\")] | length")
           echo "already=$([ "$n" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - if: steps.dedupe.outputs.already != 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - if: steps.dedupe.outputs.already != 'true'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -57,3 +57,16 @@ jobs:
             git commit -m "更新追蹤清單 $(date +%F)"
             git pull --rebase && git push
           fi
+      # 任何一步失敗都推播提醒，避免像 10/30 那樣整天沒出名單卻不知道
+      - if: failure()
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          curl -sS -o /dev/null -w '%{http_code}\n' "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TG_CHAT_ID}" \
+            --data-urlencode "text=⚠️ 台股篩選執行失敗（${EVENT}，$(TZ=Asia/Taipei date '+%F %H:%M')）
+          若是資料未更新，稍後補發或重跑即可。
+          ${RUN_URL}"
