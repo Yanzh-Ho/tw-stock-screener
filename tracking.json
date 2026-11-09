@@ -1,23 +1,11 @@
 {
-  "as_of": "2026-11-06",
+  "as_of": "2026-11-09",
   "active": [
-    {
-      "symbol": "4904.TW",
-      "name": "遠傳",
-      "entry_date": "2026-10-13",
-      "entry_price": 107.5
-    },
     {
       "symbol": "2412.TW",
       "name": "中華電",
       "entry_date": "2026-10-13",
       "entry_price": 148.0
-    },
-    {
-      "symbol": "3045.TW",
-      "name": "台灣大",
-      "entry_date": "2026-10-14",
-      "entry_price": 126.5
     },
     {
       "symbol": "2610.TW",
@@ -42,28 +30,34 @@
       "name": "聚陽",
       "entry_date": "2026-11-06",
       "entry_price": 213.0
+    },
+    {
+      "symbol": "3703.TW",
+      "name": "欣陸",
+      "entry_date": "2026-11-09",
+      "entry_price": 22.45
     }
   ],
   "removed_today": [
     {
-      "symbol": "2880.TW",
-      "name": "華南金",
+      "symbol": "4904.TW",
+      "name": "遠傳",
       "entry_date": "2026-10-13",
-      "entry_price": 49.35,
-      "exit_date": "2026-11-06",
-      "exit_price": 48.95000076293945,
+      "entry_price": 107.5,
+      "exit_date": "2026-11-09",
+      "exit_price": 106.0,
       "reason": "drop",
-      "ret": -0.8105354347731519
+      "ret": -1.3953488372092981
     },
     {
-      "symbol": "7711.TW",
-      "name": "永擎",
-      "entry_date": "2026-11-05",
-      "entry_price": 627.0,
-      "exit_date": "2026-11-06",
-      "exit_price": 565.0,
+      "symbol": "3045.TW",
+      "name": "台灣大",
+      "entry_date": "2026-10-14",
+      "entry_price": 126.5,
+      "exit_date": "2026-11-09",
+      "exit_price": 131.0,
       "reason": "drop",
-      "ret": -9.888357256778313
+      "ret": 3.5573122529644285
     }
   ]
 }
