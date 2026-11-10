@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-11-09",
+  "as_of": "2026-11-10",
   "active": [
     {
       "symbol": "2412.TW",
@@ -38,26 +38,5 @@
       "entry_price": 22.45
     }
   ],
-  "removed_today": [
-    {
-      "symbol": "4904.TW",
-      "name": "遠傳",
-      "entry_date": "2026-10-13",
-      "entry_price": 107.5,
-      "exit_date": "2026-11-09",
-      "exit_price": 106.0,
-      "reason": "drop",
-      "ret": -1.3953488372092981
-    },
-    {
-      "symbol": "3045.TW",
-      "name": "台灣大",
-      "entry_date": "2026-10-14",
-      "entry_price": 126.5,
-      "exit_date": "2026-11-09",
-      "exit_price": 131.0,
-      "reason": "drop",
-      "ret": 3.5573122529644285
-    }
-  ]
+  "removed_today": []
 }
