@@ -1,12 +1,6 @@
 {
-  "as_of": "2026-11-10",
+  "as_of": "2026-11-11",
   "active": [
-    {
-      "symbol": "2412.TW",
-      "name": "中華電",
-      "entry_date": "2026-10-13",
-      "entry_price": 148.0
-    },
     {
       "symbol": "2610.TW",
       "name": "華航",
@@ -36,7 +30,24 @@
       "name": "欣陸",
       "entry_date": "2026-11-09",
       "entry_price": 22.45
+    },
+    {
+      "symbol": "5340.TWO",
+      "name": "建榮",
+      "entry_date": "2026-11-11",
+      "entry_price": 96.5
     }
   ],
-  "removed_today": []
+  "removed_today": [
+    {
+      "symbol": "2412.TW",
+      "name": "中華電",
+      "entry_date": "2026-10-13",
+      "entry_price": 148.0,
+      "exit_date": "2026-11-11",
+      "exit_price": 161.0,
+      "reason": "grad",
+      "ret": 8.783783783783793
+    }
+  ]
 }
