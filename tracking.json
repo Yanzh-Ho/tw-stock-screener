@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-11-12",
+  "as_of": "2026-11-13",
   "active": [
     {
       "symbol": "2610.TW",
@@ -44,11 +44,28 @@
       "entry_price": 58.3
     },
     {
+      "symbol": "4743.TWO",
+      "name": "合一",
+      "entry_date": "2026-11-13",
+      "entry_price": 50.2
+    },
+    {
+      "symbol": "2061.TWO",
+      "name": "風青",
+      "entry_date": "2026-11-13",
+      "entry_price": 63.5
+    }
+  ],
+  "removed_today": [
+    {
       "symbol": "2034.TW",
       "name": "允強",
       "entry_date": "2026-11-12",
-      "entry_price": 24.15
+      "entry_price": 24.15,
+      "exit_date": "2026-11-13",
+      "exit_price": 23.399999618530273,
+      "reason": "drop",
+      "ret": -3.105591641696581
     }
-  ],
-  "removed_today": []
+  ]
 }
