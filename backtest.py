@@ -299,9 +299,13 @@ def findings(res: dict, regimes: dict, weekly_split: dict, exits_res: dict | Non
         if er:
             cur = er[EXITS["ma20"]]
             best_k, best = max(er.items(), key=lambda kv: kv[1]["excess"])
-            out.append(f"出場規則影響最大：目前「跌破20MA就賣」平均超額 {pct(cur['excess'])}、勝率 {cur['win'] * 100:.0f}%；"
-                       f"改成「{best_k}」平均超額 {pct(best['excess'])}、平均每筆 {pct(best['avg'])}、"
-                       f"勝率 {best['win'] * 100:.0f}%、平均抱 {best['hold']:.0f} 日（抱比較久，所以看超額比較公平）。")
+            if best is cur:
+                out.append(f"出場規則：以超額報酬看，目前「跌破20MA就賣」已經是最好的（{pct(cur['excess'])}）；"
+                           f"抱比較久的規則平均報酬較高，但主要是吃到大盤漲幅，超額沒有比較好。")
+            else:
+                out.append(f"出場規則：目前「跌破20MA就賣」平均超額 {pct(cur['excess'])}；"
+                           f"改成「{best_k}」平均超額 {pct(best['excess'])}、平均每筆 {pct(best['avg'])}、"
+                           f"平均抱 {best['hold']:.0f} 日。")
     base = res["目前設定"]
     if base["n"]:
         out.append(f"目前設定在回測期間共出現 {base['n']} 次訊號（{base['days']} 個交易日有訊號），"
