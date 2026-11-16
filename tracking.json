@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-11-13",
+  "as_of": "2026-11-16",
   "active": [
     {
       "symbol": "2610.TW",
@@ -32,40 +32,48 @@
       "entry_price": 22.45
     },
     {
-      "symbol": "5340.TWO",
-      "name": "建榮",
-      "entry_date": "2026-11-11",
-      "entry_price": 96.5
-    },
-    {
-      "symbol": "4927.TW",
-      "name": "泰鼎-KY",
-      "entry_date": "2026-11-12",
-      "entry_price": 58.3
-    },
-    {
       "symbol": "4743.TWO",
       "name": "合一",
       "entry_date": "2026-11-13",
       "entry_price": 50.2
     },
     {
-      "symbol": "2061.TWO",
-      "name": "風青",
-      "entry_date": "2026-11-13",
-      "entry_price": 63.5
+      "symbol": "9904.TW",
+      "name": "寶成",
+      "entry_date": "2026-11-16",
+      "entry_price": 26.8
     }
   ],
   "removed_today": [
     {
-      "symbol": "2034.TW",
-      "name": "允強",
-      "entry_date": "2026-11-12",
-      "entry_price": 24.15,
-      "exit_date": "2026-11-13",
-      "exit_price": 23.399999618530273,
+      "symbol": "5340.TWO",
+      "name": "建榮",
+      "entry_date": "2026-11-11",
+      "entry_price": 96.5,
+      "exit_date": "2026-11-16",
+      "exit_price": 85.69999694824219,
       "reason": "drop",
-      "ret": -3.105591641696581
+      "ret": -11.191713007002912
+    },
+    {
+      "symbol": "4927.TW",
+      "name": "泰鼎-KY",
+      "entry_date": "2026-11-12",
+      "entry_price": 58.3,
+      "exit_date": "2026-11-16",
+      "exit_price": 51.70000076293945,
+      "reason": "drop",
+      "ret": -11.320753408337126
+    },
+    {
+      "symbol": "2061.TWO",
+      "name": "風青",
+      "entry_date": "2026-11-13",
+      "entry_price": 63.5,
+      "exit_date": "2026-11-16",
+      "exit_price": 60.0,
+      "reason": "drop",
+      "ret": -5.511811023622048
     }
   ]
 }
