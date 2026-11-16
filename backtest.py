@@ -89,6 +89,45 @@ def download_index() -> pd.Series:
     return s
 
 
+# 出場規則比較：名稱 → 說明。全部「收盤判斷、收盤賣出」，順勢類最長抱 LONG_HOLD 日
+LONG_HOLD = 40
+EXITS = {
+    "ma20": f"跌破20MA（目前追蹤清單，最長{TRACK_DAYS}日）",
+    "ma20x2": f"連續2天收在20MA下（最長{TRACK_DAYS}日）",
+    "hold20": "固定抱20日",
+    "stop7": "停損-7%，否則抱20日",
+    "ma60": f"跌破60MA（最長{LONG_HOLD}日）",
+    "trail10": f"從最高收盤回落10%（最長{LONG_HOLD}日）",
+    "stop7_trail15": f"停損-7%＋從最高回落15%（最長{LONG_HOLD}日）",
+}
+
+
+def exit_at(rule: str, t: int, entry: float, cv, m20, m60):
+    """回傳 (出場 index, 原因)；資料不夠走完回傳 None。"""
+    n = len(cv)
+    cap = LONG_HOLD if rule in ("ma60", "trail10", "stop7_trail15") else TRACK_DAYS
+    peak, below = entry, 0
+    for j in range(t + 1, min(t + 1 + cap, n)):
+        peak = max(peak, cv[j])
+        if rule == "ma20" and cv[j] < m20[j]:
+            return j, "drop"
+        if rule == "ma20x2":
+            below = below + 1 if cv[j] < m20[j] else 0
+            if below >= 2:
+                return j, "drop"
+        if rule in ("stop7", "stop7_trail15") and cv[j] <= entry * 0.93:
+            return j, "drop"
+        if rule == "ma60" and cv[j] < m60[j]:
+            return j, "drop"
+        if rule == "trail10" and cv[j] <= peak * 0.90:
+            return j, "drop"
+        if rule == "stop7_trail15" and cv[j] <= peak * 0.85:
+            return j, "drop"
+    if t + cap < n:
+        return t + cap, "grad"
+    return None
+
+
 # ---------- 訊號與結果 ----------
 
 def candidates(sym: str, name: str, df: pd.DataFrame, twii: pd.Series) -> pd.DataFrame:
@@ -107,22 +146,15 @@ def candidates(sym: str, name: str, df: pd.DataFrame, twii: pd.Series) -> pd.Dat
     idx = np.arange(len(c))
     sig = (idx >= 129) & (hist.shift(1) < 0).to_numpy() & (hist > 0).to_numpy()
     rows = []
-    cv, ov, m20 = c.to_numpy(), o.to_numpy(), ma20.to_numpy()
+    cv, ov, m20, m60 = c.to_numpy(), o.to_numpy(), ma20.to_numpy(), ma60.to_numpy()
     for t in np.nonzero(sig)[0]:
         if t + 1 >= len(c) or not np.isfinite(ov[t + 1]) or ov[t + 1] <= 0:
             continue
         entry = ov[t + 1]
-        # 追蹤清單規則出場
-        exit_i, reason = None, None
-        for j in range(t + 1, min(t + 1 + TRACK_DAYS, len(c))):
-            if cv[j] < m20[j]:
-                exit_i, reason = j, "drop"
-                break
-        if exit_i is None:
-            if t + TRACK_DAYS < len(c):
-                exit_i, reason = t + TRACK_DAYS, "grad"
-            else:
-                continue          # 還沒走完，不算
+        exits = {k: exit_at(k, t, entry, cv, m20, m60) for k in EXITS}
+        if exits["ma20"] is None:
+            continue              # 還沒走完，不算
+        exit_i, reason = exits["ma20"]
         ret = cv[exit_i] / entry - 1 - COST
         d0, d1 = c.index[t], c.index[exit_i]
         bench = twii.asof(d1) / twii.asof(c.index[t + 1]) - 1 if len(twii) else np.nan
@@ -136,6 +168,13 @@ def candidates(sym: str, name: str, df: pd.DataFrame, twii: pd.Series) -> pd.Dat
             "rising": bool(m20[t] > ma20.iloc[t - sc.MA_SLOPE_DAYS]),
             "weekly": bool(weekly.iloc[t] > 0) if pd.notna(weekly.iloc[t]) else False,
         }
+        for k, e in exits.items():
+            if e is None:
+                row[f"x_{k}"], row[f"xh_{k}"], row[f"xb_{k}"] = np.nan, np.nan, np.nan
+            else:
+                row[f"x_{k}"] = cv[e[0]] / entry - 1 - COST
+                row[f"xh_{k}"] = e[0] - t
+                row[f"xb_{k}"] = row[f"x_{k}"] - (twii.asof(c.index[e[0]]) / twii.asof(c.index[t + 1]) - 1 if len(twii) else np.nan)
         for h in HORIZONS:
             row[f"r{h}"] = cv[t + h] / entry - 1 - COST if t + h < len(c) else np.nan
         rows.append(row)
@@ -169,6 +208,20 @@ def select(cand: pd.DataFrame, p: dict) -> pd.DataFrame:
     if p["market"]:
         m &= cand["market_ok"].astype(bool)
     return cand[m]
+
+
+def exit_stats(t: pd.DataFrame) -> dict:
+    out = {}
+    for k, desc in EXITS.items():
+        r = t[f"x_{k}"].dropna()
+        if r.empty:
+            continue
+        sub = t.loc[r.index]
+        w, l = r[r > 0].sum(), -r[r <= 0].sum()
+        out[desc] = {"n": int(len(r)), "win": float((r > 0).mean()), "avg": float(r.mean()),
+                     "median": float(r.median()), "excess": float(sub[f"xb_{k}"].mean()),
+                     "pf": float(w / l) if l > 0 else math.inf, "hold": float(sub[f"xh_{k}"].mean())}
+    return out
 
 
 def stats(t: pd.DataFrame) -> dict:
@@ -238,9 +291,17 @@ def color(x):
     return f'<span class="{"pos" if x > 0 else "neg"}">{pct(x)}</span>'
 
 
-def findings(res: dict, regimes: dict, weekly_split: dict) -> list[str]:
+def findings(res: dict, regimes: dict, weekly_split: dict, exits_res: dict | None = None) -> list[str]:
     """自動產生幾條重點結論。"""
     out = []
+    if exits_res:
+        er = exits_res.get("目前設定", {})
+        if er:
+            cur = er[EXITS["ma20"]]
+            best_k, best = max(er.items(), key=lambda kv: kv[1]["excess"])
+            out.append(f"出場規則影響最大：目前「跌破20MA就賣」平均超額 {pct(cur['excess'])}、勝率 {cur['win'] * 100:.0f}%；"
+                       f"改成「{best_k}」平均超額 {pct(best['excess'])}、平均每筆 {pct(best['avg'])}、"
+                       f"勝率 {best['win'] * 100:.0f}%、平均抱 {best['hold']:.0f} 日（抱比較久，所以看超額比較公平）。")
     base = res["目前設定"]
     if base["n"]:
         out.append(f"目前設定在回測期間共出現 {base['n']} 次訊號（{base['days']} 個交易日有訊號），"
@@ -264,7 +325,7 @@ def findings(res: dict, regimes: dict, weekly_split: dict) -> list[str]:
     return out
 
 
-def build_html(meta, res, regimes, weekly_split, monthly, trades_base) -> str:
+def build_html(meta, res, regimes, weekly_split, monthly, trades_base, exits_res) -> str:
     rows = []
     for k, v in res.items():
         if not v["n"]:
@@ -274,6 +335,15 @@ def build_html(meta, res, regimes, weekly_split, monthly, trades_base) -> str:
                      color(v["avg"]), color(v["median"]), color(v["excess"]), f"{v['beat'] * 100:.0f}%",
                      f"{v['pf']:.2f}" if math.isfinite(v["pf"]) else "∞", f"{v['hold']:.1f}"])
     var_tbl = table(["參數組合", "訊號數", "每日檔數", "勝率", "平均", "中位數", "平均超額", "贏大盤比例", "獲利因子", "平均持有"], rows, "num")
+
+    ex_html = ""
+    for grp, er in exits_res.items():
+        ex_rows = [[html.escape(k), str(v["n"]), f"{v['win'] * 100:.0f}%", color(v["avg"]), color(v["median"]),
+                    color(v["excess"]), f"{v['pf']:.2f}" if math.isfinite(v["pf"]) else "∞", f"{v['hold']:.1f}"]
+                   for k, v in er.items()]
+        ex_html += f"<h3>{html.escape(grp)}</h3>" + table(["出場規則", "筆數", "勝率", "平均", "中位數", "平均超額", "獲利因子", "平均持有"], ex_rows, "num")
+        names = list(er)
+        ex_html += f'<div class="card">{bar_svg([n[:8] for n in names], [er[n]["avg"] for n in names], h=200)}</div>'
 
     hz = []
     for k in ("目前設定", "收緊組合"):
@@ -302,7 +372,7 @@ def build_html(meta, res, regimes, weekly_split, monthly, trades_base) -> str:
                  color(r.ret), color(r.excess)] for r in df.itertuples()]
     head = ["股票", "訊號日", "出場日", "出場原因", "報酬", "超額"]
 
-    fl = "".join(f"<li>{html.escape(f)}</li>" for f in findings(res, regimes, weekly_split))
+    fl = "".join(f"<li>{html.escape(f)}</li>" for f in findings(res, regimes, weekly_split, exits_res))
     return f"""<!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>台股 MACD 翻紅策略回測</title>
@@ -310,7 +380,7 @@ def build_html(meta, res, regimes, weekly_split, monthly, trades_base) -> str:
 :root{{--bg:#fafaf7;--fg:#1d1d1b;--mut:#6b6b66;--line:#e4e2dc;--pos:#c0392b;--neg:#1e8449;--card:#fff}}
 @media (prefers-color-scheme:dark){{:root{{--bg:#151514;--fg:#ecebe6;--mut:#9a9993;--line:#2c2c2a;--card:#1d1d1b;--pos:#ef6f5e;--neg:#4fbf7a}}}}
 *{{box-sizing:border-box}}body{{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif}}
-main{{max-width:960px;margin:0 auto;padding:28px 18px 60px}}h1{{font-size:24px;margin:0 0 4px}}h2{{font-size:17px;margin:34px 0 10px}}
+main{{max-width:960px;margin:0 auto;padding:28px 18px 60px}}h1{{font-size:24px;margin:0 0 4px}}h2{{font-size:17px;margin:34px 0 10px}}h3{{font-size:14px;margin:18px 0 6px;color:var(--mut)}}
 .sub{{color:var(--mut);font-size:13px}}.card{{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-top:14px}}
 ul{{padding-left:20px;margin:6px 0}}li{{margin:6px 0}}.tw{{overflow-x:auto}}table{{border-collapse:collapse;width:100%;font-size:13.5px}}
 th,td{{padding:7px 9px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:left}}th{{color:var(--mut);font-weight:500}}
@@ -331,6 +401,8 @@ table.num td:not(:first-child),table.num th:not(:first-child){{text-align:right}
 <h2>重點</h2><div class="card"><ul>{fl}</ul></div>
 <h2>參數組合比較</h2>{var_tbl}
 <p class="note">報酬 = 隔日開盤買進，依追蹤清單規則（收盤跌破 20MA 或滿 {TRACK_DAYS} 日）賣出，扣來回成本 {COST * 100:.3f}%。超額 = 減去同期加權指數漲跌。獲利因子 = 總獲利 ÷ 總虧損。紅漲綠跌。</p>
+<h2>出場規則比較（同一批進場訊號）</h2>{ex_html}
+<p class="note">進場相同，只換賣出規則。長條圖為平均每筆報酬（扣成本）。</p>
 <h2>不同盤勢下的表現（目前設定）</h2>
 <div class="card">{reg_chart}</div>{reg_tbl}
 <p class="note">多頭 = 加權在 20MA 之上且 20MA 上揚；空頭 = 在 20MA 之下且 20MA 下彎；其餘為盤整。</p>
@@ -375,6 +447,9 @@ def main(cache: str | None):
     base_t = select(cand, BASE)
     regimes = {r: stats(base_t[base_t["regime"] == r]) for r in ("多頭", "盤整", "空頭")}
     weekly_split = {"週線為正": stats(base_t[base_t["weekly"]]), "週線非正": stats(base_t[~base_t["weekly"]])}
+    exits_res = {"目前設定": exit_stats(base_t),
+                 "＋20MA上揚": exit_stats(select(cand, {**BASE, "rising": True})),
+                 "＋20MA上揚＋大盤>20MA": exit_stats(select(cand, {**BASE, "rising": True, "market": True}))}
     monthly = base_t.groupby(base_t["date"].dt.strftime("%y/%m")).agg(n=("ret", "size"), excess=("excess", "mean"))
 
     all_days = sorted({d for df in frames.values() for d in df.index[130:]})
@@ -384,17 +459,18 @@ def main(cache: str | None):
             "generated": datetime.now(ZoneInfo("Asia/Taipei")).strftime("%Y-%m-%d %H:%M")}
 
     OUT.mkdir(exist_ok=True)
-    (OUT / "backtest.html").write_text(build_html(meta, res, regimes, weekly_split, monthly, base_t), encoding="utf-8")
+    (OUT / "backtest.html").write_text(build_html(meta, res, regimes, weekly_split, monthly, base_t, exits_res), encoding="utf-8")
     clean = lambda d: {k: (None if isinstance(v, float) and not math.isfinite(v) else v) for k, v in d.items()}
     (OUT / "summary.json").write_text(json.dumps(
         {"meta": meta, "variants": {k: clean(v) for k, v in res.items()},
          "regimes": {k: clean(v) for k, v in regimes.items()},
          "weekly": {k: clean(v) for k, v in weekly_split.items()},
-         "findings": findings(res, regimes, weekly_split)},
+         "exits": {g: {k: clean(v) for k, v in er.items()} for g, er in exits_res.items()},
+         "findings": findings(res, regimes, weekly_split, exits_res)},
         ensure_ascii=False, indent=2), encoding="utf-8")
-    base_t.drop(columns=["liq"]).to_csv(OUT / "trades.csv", index=False, encoding="utf-8-sig")
+    base_t[[c for c in base_t.columns if not c.startswith(("xh_", "xb_")) and c != "liq"]].to_csv(OUT / "trades.csv", index=False, encoding="utf-8-sig")
     print(f"完成，耗時 {time.time() - t0:.0f} 秒；報告在 {OUT}/backtest.html")
-    for f in findings(res, regimes, weekly_split):
+    for f in findings(res, regimes, weekly_split, exits_res):
         print(" •", f)
 
 
