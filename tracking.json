@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-11-17",
+  "as_of": "2026-11-19",
   "active": [
     {
       "symbol": "2610.TW",
@@ -14,12 +14,6 @@
       "entry_price": 339.5
     },
     {
-      "symbol": "6112.TW",
-      "name": "邁達特",
-      "entry_date": "2026-11-06",
-      "entry_price": 51.4
-    },
-    {
       "symbol": "1477.TW",
       "name": "聚陽",
       "entry_date": "2026-11-06",
@@ -30,30 +24,38 @@
       "name": "欣陸",
       "entry_date": "2026-11-09",
       "entry_price": 22.45
+    }
+  ],
+  "removed_today": [
+    {
+      "symbol": "6112.TW",
+      "name": "邁達特",
+      "entry_date": "2026-11-06",
+      "entry_price": 51.4,
+      "exit_date": "2026-11-19",
+      "exit_price": 43.0,
+      "reason": "drop",
+      "ret": -16.342412451361866
     },
     {
       "symbol": "9904.TW",
       "name": "寶成",
       "entry_date": "2026-11-16",
-      "entry_price": 26.8
+      "entry_price": 26.8,
+      "exit_date": "2026-11-19",
+      "exit_price": 25.149999618530273,
+      "reason": "drop",
+      "ret": -6.156717841304948
     },
     {
       "symbol": "4155.TW",
       "name": "訊映",
       "entry_date": "2026-11-17",
-      "entry_price": 18.55
-    }
-  ],
-  "removed_today": [
-    {
-      "symbol": "4743.TWO",
-      "name": "合一",
-      "entry_date": "2026-11-13",
-      "entry_price": 50.2,
-      "exit_date": "2026-11-17",
-      "exit_price": 46.25,
+      "entry_price": 18.55,
+      "exit_date": "2026-11-19",
+      "exit_price": 16.200000762939453,
       "reason": "drop",
-      "ret": -7.868525896414347
+      "ret": -12.66845949897869
     }
   ]
 }
