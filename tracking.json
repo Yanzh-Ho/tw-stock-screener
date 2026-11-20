@@ -1,12 +1,6 @@
 {
-  "as_of": "2026-11-19",
+  "as_of": "2026-11-20",
   "active": [
-    {
-      "symbol": "2610.TW",
-      "name": "華航",
-      "entry_date": "2026-11-03",
-      "entry_price": 20.7
-    },
     {
       "symbol": "1476.TW",
       "name": "儒鴻",
@@ -18,44 +12,28 @@
       "name": "聚陽",
       "entry_date": "2026-11-06",
       "entry_price": 213.0
+    }
+  ],
+  "removed_today": [
+    {
+      "symbol": "2610.TW",
+      "name": "華航",
+      "entry_date": "2026-11-03",
+      "entry_price": 20.7,
+      "exit_date": "2026-11-20",
+      "exit_price": 21.299999237060547,
+      "reason": "drop",
+      "ret": 2.898547038939836
     },
     {
       "symbol": "3703.TW",
       "name": "欣陸",
       "entry_date": "2026-11-09",
-      "entry_price": 22.45
-    }
-  ],
-  "removed_today": [
-    {
-      "symbol": "6112.TW",
-      "name": "邁達特",
-      "entry_date": "2026-11-06",
-      "entry_price": 51.4,
-      "exit_date": "2026-11-19",
-      "exit_price": 43.0,
+      "entry_price": 22.45,
+      "exit_date": "2026-11-20",
+      "exit_price": 20.649999618530273,
       "reason": "drop",
-      "ret": -16.342412451361866
-    },
-    {
-      "symbol": "9904.TW",
-      "name": "寶成",
-      "entry_date": "2026-11-16",
-      "entry_price": 26.8,
-      "exit_date": "2026-11-19",
-      "exit_price": 25.149999618530273,
-      "reason": "drop",
-      "ret": -6.156717841304948
-    },
-    {
-      "symbol": "4155.TW",
-      "name": "訊映",
-      "entry_date": "2026-11-17",
-      "entry_price": 18.55,
-      "exit_date": "2026-11-19",
-      "exit_price": 16.200000762939453,
-      "reason": "drop",
-      "ret": -12.66845949897869
+      "ret": -8.017819071134635
     }
   ]
 }
