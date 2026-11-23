@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-11-20",
+  "as_of": "2026-11-23",
   "active": [
     {
       "symbol": "1476.TW",
@@ -14,26 +14,5 @@
       "entry_price": 213.0
     }
   ],
-  "removed_today": [
-    {
-      "symbol": "2610.TW",
-      "name": "華航",
-      "entry_date": "2026-11-03",
-      "entry_price": 20.7,
-      "exit_date": "2026-11-20",
-      "exit_price": 21.299999237060547,
-      "reason": "drop",
-      "ret": 2.898547038939836
-    },
-    {
-      "symbol": "3703.TW",
-      "name": "欣陸",
-      "entry_date": "2026-11-09",
-      "entry_price": 22.45,
-      "exit_date": "2026-11-20",
-      "exit_price": 20.649999618530273,
-      "reason": "drop",
-      "ret": -8.017819071134635
-    }
-  ]
+  "removed_today": []
 }
