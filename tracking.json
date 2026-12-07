@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-04",
+  "as_of": "2026-12-07",
   "active": [
     {
       "symbol": "7767.TWO",
@@ -14,32 +14,22 @@
       "entry_price": 59.2
     },
     {
-      "symbol": "1569.TWO",
-      "name": "濱川",
-      "entry_date": "2026-12-03",
-      "entry_price": 89.9
+      "symbol": "1416.TW",
+      "name": "廣豐",
+      "entry_date": "2026-12-07",
+      "entry_price": 17.0
     }
   ],
   "removed_today": [
     {
-      "symbol": "1477.TW",
-      "name": "聚陽",
-      "entry_date": "2026-11-06",
-      "entry_price": 213.0,
-      "exit_date": "2026-12-04",
-      "exit_price": 255.0,
-      "reason": "grad",
-      "ret": 19.718309859154925
-    },
-    {
-      "symbol": "2618.TW",
-      "name": "長榮航",
-      "entry_date": "2026-11-30",
-      "entry_price": 49.95,
-      "exit_date": "2026-12-04",
-      "exit_price": 44.849998474121094,
+      "symbol": "1569.TWO",
+      "name": "濱川",
+      "entry_date": "2026-12-03",
+      "entry_price": 89.9,
+      "exit_date": "2026-12-07",
+      "exit_price": 77.4000015258789,
       "reason": "drop",
-      "ret": -10.210213265022839
+      "ret": -13.904336456196997
     }
   ]
 }
