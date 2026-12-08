@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-07",
+  "as_of": "2026-12-08",
   "active": [
     {
       "symbol": "7767.TWO",
@@ -20,16 +20,5 @@
       "entry_price": 17.0
     }
   ],
-  "removed_today": [
-    {
-      "symbol": "1569.TWO",
-      "name": "濱川",
-      "entry_date": "2026-12-03",
-      "entry_price": 89.9,
-      "exit_date": "2026-12-07",
-      "exit_price": 77.4000015258789,
-      "reason": "drop",
-      "ret": -13.904336456196997
-    }
-  ]
+  "removed_today": []
 }
