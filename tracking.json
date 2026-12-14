@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-11",
+  "as_of": "2026-12-14",
   "active": [
     {
       "symbol": "7767.TWO",
@@ -14,26 +14,5 @@
       "entry_price": 35.3
     }
   ],
-  "removed_today": [
-    {
-      "symbol": "2355.TW",
-      "name": "敬鵬",
-      "entry_date": "2026-11-27",
-      "entry_price": 59.2,
-      "exit_date": "2026-12-11",
-      "exit_price": 60.099998474121094,
-      "reason": "drop",
-      "ret": 1.5202676927721148
-    },
-    {
-      "symbol": "1416.TW",
-      "name": "廣豐",
-      "entry_date": "2026-12-07",
-      "entry_price": 17.0,
-      "exit_date": "2026-12-11",
-      "exit_price": 14.600000381469727,
-      "reason": "drop",
-      "ret": -14.117644814883956
-    }
-  ]
+  "removed_today": []
 }
