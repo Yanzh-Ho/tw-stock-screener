@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-16",
+  "as_of": "2026-12-17",
   "active": [
     {
       "symbol": "7767.TWO",
@@ -12,6 +12,12 @@
       "name": "安普新",
       "entry_date": "2026-12-11",
       "entry_price": 35.3
+    },
+    {
+      "symbol": "2033.TW",
+      "name": "佳大",
+      "entry_date": "2026-12-17",
+      "entry_price": 73.5
     }
   ],
   "removed_today": []
