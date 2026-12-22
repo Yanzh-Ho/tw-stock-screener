@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-21",
+  "as_of": "2026-12-22",
   "active": [
     {
       "symbol": "7767.TWO",
@@ -14,17 +14,28 @@
       "entry_price": 35.3
     },
     {
-      "symbol": "2033.TW",
-      "name": "佳大",
-      "entry_date": "2026-12-17",
-      "entry_price": 73.5
-    },
-    {
       "symbol": "2480.TW",
       "name": "敦陽科",
       "entry_date": "2026-12-18",
       "entry_price": 196.0
+    },
+    {
+      "symbol": "6152.TW",
+      "name": "百一",
+      "entry_date": "2026-12-22",
+      "entry_price": 18.1
     }
   ],
-  "removed_today": []
+  "removed_today": [
+    {
+      "symbol": "2033.TW",
+      "name": "佳大",
+      "entry_date": "2026-12-17",
+      "entry_price": 73.5,
+      "exit_date": "2026-12-22",
+      "exit_price": 67.5999984741211,
+      "reason": "drop",
+      "ret": -8.02721296037946
+    }
+  ]
 }
