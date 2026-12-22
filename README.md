@@ -104,6 +104,9 @@ python check_sources.py telegram   # 驗證 token / chat_id
 也可以在 Actions 頁面手動 `Run workflow`。需要在 repo 設定三個 secrets：
 `TG_TOKEN`、`TG_CHAT_ID`、`FINMIND_TOKEN`。手動執行時可勾選 `dry_run`、`backfill`。
 
+Telegram 推播預設關閉（掃描和追蹤清單照常每天更新）。要打開：repo → Settings → Secrets and variables →
+Actions → **Variables** 新增 `TG_ENABLED` = `true`；刪掉或改成其他值就關閉。
+
 本機另有 `fallback_trigger.sh`，由 Windows 工作排程器（工作名稱 `tw-stock-screener-fallback`，透過 `conhost.exe --headless wsl.exe` 呼叫，不跳視窗）在週一至週五台北 21:30 執行，電腦當時沒開則開機後補跑：
 今天還沒有成功或執行中的 run 就手動觸發一次（電腦需開著並已登入，WSL 會自動被喚起）。
 連不上 GitHub 時每 30 秒重試，最多 6 次，結果寫在 `fallback.log`。

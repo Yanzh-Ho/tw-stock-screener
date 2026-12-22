@@ -46,6 +46,8 @@ jobs:
         env:
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          # Telegram 推播開關：repo 變數 TG_ENABLED 設成 true 才推播；沒設或其他值＝關閉（掃描和追蹤清單照常更新）
+          TG_ENABLED: ${{ vars.TG_ENABLED == 'true' && 'true' || 'false' }}
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
       # dry-run 不寫入清單，所以也不 commit；screener 失敗時（例如資料未更新完中止）這步不會執行
       - if: steps.dedupe.outputs.already != 'true' && !inputs.dry_run
@@ -58,7 +60,7 @@ jobs:
             git pull --rebase && git push
           fi
       # 任何一步失敗都推播提醒，避免像 10/30 那樣整天沒出名單卻不知道
-      - if: failure()
+      - if: failure() && vars.TG_ENABLED == 'true'
         env:
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}

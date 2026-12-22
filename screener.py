@@ -359,6 +359,9 @@ def notify(text: str, dry_run: bool) -> None:
     if dry_run:
         print("\n[--dry-run] 以上訊息未送出 Telegram。")
         return
+    if os.environ.get("TG_ENABLED", "true").lower() == "false":
+        print("\n[TG_ENABLED=false] Telegram 推播已關閉，以上訊息未送出。")
+        return
     send_telegram(text)
 
 
