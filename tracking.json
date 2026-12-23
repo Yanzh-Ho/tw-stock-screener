@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-22",
+  "as_of": "2026-12-23",
   "active": [
     {
       "symbol": "7767.TWO",
@@ -8,34 +8,32 @@
       "entry_price": 58.0
     },
     {
-      "symbol": "6743.TW",
-      "name": "安普新",
-      "entry_date": "2026-12-11",
-      "entry_price": 35.3
-    },
-    {
       "symbol": "2480.TW",
       "name": "敦陽科",
       "entry_date": "2026-12-18",
       "entry_price": 196.0
+    }
+  ],
+  "removed_today": [
+    {
+      "symbol": "6743.TW",
+      "name": "安普新",
+      "entry_date": "2026-12-11",
+      "entry_price": 35.3,
+      "exit_date": "2026-12-23",
+      "exit_price": 31.850000381469727,
+      "reason": "drop",
+      "ret": -9.773370024165073
     },
     {
       "symbol": "6152.TW",
       "name": "百一",
       "entry_date": "2026-12-22",
-      "entry_price": 18.1
-    }
-  ],
-  "removed_today": [
-    {
-      "symbol": "2033.TW",
-      "name": "佳大",
-      "entry_date": "2026-12-17",
-      "entry_price": 73.5,
-      "exit_date": "2026-12-22",
-      "exit_price": 67.5999984741211,
+      "entry_price": 18.1,
+      "exit_date": "2026-12-23",
+      "exit_price": 17.299999237060547,
       "reason": "drop",
-      "ret": -8.02721296037946
+      "ret": -4.419893717897539
     }
   ]
 }
