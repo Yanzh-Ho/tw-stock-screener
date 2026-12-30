@@ -1,11 +1,17 @@
 {
-  "as_of": "2026-12-29",
+  "as_of": "2026-12-30",
   "active": [
     {
       "symbol": "2480.TW",
       "name": "敦陽科",
       "entry_date": "2026-12-18",
       "entry_price": 196.0
+    },
+    {
+      "symbol": "6743.TW",
+      "name": "安普新",
+      "entry_date": "2026-12-30",
+      "entry_price": 36.5
     }
   ],
   "removed_today": []
